@@ -11,3 +11,5 @@ scratch/
 .mypy_cache/
 .ruff_cache/
 logs/
+data
+cache

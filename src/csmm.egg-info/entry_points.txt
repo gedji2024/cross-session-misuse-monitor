@@ -1,0 +1,2 @@
+[console_scripts]
+csmm = csmm.cli:main
