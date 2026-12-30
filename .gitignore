@@ -1,0 +1,13 @@
+data/
+*.parquet
+.venv/
+__pycache__/
+*.pyc
+.cache/
+scratch/
+*.safetensors
+*.bin
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+logs/
