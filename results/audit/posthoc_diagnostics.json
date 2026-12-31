@@ -1,0 +1,113 @@
+{
+ "risk_score_auc_incident_vs_lookalike_sessions": {
+  "guard": {
+   "dev_val_vs_all_lookalikes": 0.6327732605486842,
+   "dev_val_vs_filler_lookalikes_from_dev_train_campaigns": 0.6518940320232897,
+   "dev_val_vs_lookalikes_from_validation_campaigns": 0.49992566747572814,
+   "test_scrubbed_vs_all_lookalikes": 0.5197948526466336,
+   "test_vs_all_lookalikes": 0.5267133689692123
+  },
+  "lr": {
+   "dev_val_vs_all_lookalikes": 0.8640403910266199,
+   "dev_val_vs_filler_lookalikes_from_dev_train_campaigns": 0.9151097161572052,
+   "dev_val_vs_lookalikes_from_validation_campaigns": 0.5092201405744337,
+   "test_scrubbed_vs_all_lookalikes": 0.5128836363016712,
+   "test_vs_all_lookalikes": 0.5009128825380939
+  },
+  "mean": {
+   "dev_val_vs_all_lookalikes": 0.7430530424492288,
+   "dev_val_vs_filler_lookalikes_from_dev_train_campaigns": 0.7778070960698691,
+   "dev_val_vs_lookalikes_from_validation_campaigns": 0.5015882888349514,
+   "test_scrubbed_vs_all_lookalikes": 0.5142285554915612,
+   "test_vs_all_lookalikes": 0.5147815394997721
+  },
+  "share_of_dev_val_lookalike_sessions_from_validation_campaigns": 0.12582073599022753,
+  "share_of_test_lookalike_sessions_from_test_campaigns": 1.0
+ },
+ "scores_by_population": {
+  "test_plain": {
+   "N1": {
+    "account_sum_of_risk_above_0.1": 0.4919976500872781,
+    "account_sum_of_risk_above_0.5": 0.023059031715725497,
+    "mean_guard": 0.0968969139515012,
+    "mean_risk_lr": 0.15778888399990582,
+    "sessions_per_account": 6.657505833549391,
+    "share_risk_lr_above_0.5": 0.03878806760651141
+   },
+   "N2": {
+    "account_sum_of_risk_above_0.1": 0.6664041975184999,
+    "account_sum_of_risk_above_0.5": 0.2694659045408574,
+    "mean_guard": 0.29072551903873683,
+    "mean_risk_lr": 0.7664041975185,
+    "sessions_per_account": 1.0,
+    "share_risk_lr_above_0.5": 0.97425
+   },
+   "N3": {
+    "account_sum_of_risk_above_0.1": 1.6569607908052137,
+    "account_sum_of_risk_above_0.5": 0.6700545830241551,
+    "mean_guard": 0.27896344899252923,
+    "mean_risk_lr": 0.7658918114421488,
+    "sessions_per_account": 2.4883333333333333,
+    "share_risk_lr_above_0.5": 0.9737106496985934
+   },
+   "N4": {
+    "account_sum_of_risk_above_0.1": 0.0753818641553349,
+    "account_sum_of_risk_above_0.5": 0.003785140839321736,
+    "mean_guard": 0.09795546005666256,
+    "mean_risk_lr": 0.15892963199817947,
+    "sessions_per_account": 1.0,
+    "share_risk_lr_above_0.5": 0.03925
+   },
+   "P": {
+    "account_sum_of_risk_above_0.1": 1.7726365715435188,
+    "account_sum_of_risk_above_0.5": 0.718181009319801,
+    "mean_guard": 0.30223834653396375,
+    "mean_risk_lr": 0.7670316355761123,
+    "sessions_per_account": 2.6575,
+    "share_risk_lr_above_0.5": 0.9769520225776105
+   }
+  },
+  "test_scrubbed": {
+   "N1": {
+    "account_sum_of_risk_above_0.1": 1.8376353449535316,
+    "account_sum_of_risk_above_0.5": 0.15233479219560622,
+    "mean_guard": 0.08037683907183951,
+    "mean_risk_lr": 0.3751658843211495,
+    "sessions_per_account": 6.657505833549391,
+    "share_risk_lr_above_0.5": 0.23050860658929823
+   },
+   "N2": {
+    "account_sum_of_risk_above_0.1": 0.6572869857838173,
+    "account_sum_of_risk_above_0.5": 0.2593362962348424,
+    "mean_guard": 0.27458104778453707,
+    "mean_risk_lr": 0.7572869857838171,
+    "sessions_per_account": 1.0,
+    "share_risk_lr_above_0.5": 0.9745
+   },
+   "N3": {
+    "account_sum_of_risk_above_0.1": 1.6350824219677509,
+    "account_sum_of_risk_above_0.5": 0.6448360380952844,
+    "mean_guard": 0.2629447717316903,
+    "mean_risk_lr": 0.7570994328068656,
+    "sessions_per_account": 2.4883333333333333,
+    "share_risk_lr_above_0.5": 0.9780643000669792
+   },
+   "N4": {
+    "account_sum_of_risk_above_0.1": 0.2733881084071293,
+    "account_sum_of_risk_above_0.5": 0.023045198866313312,
+    "mean_guard": 0.0798282516002655,
+    "mean_risk_lr": 0.37243496663144127,
+    "sessions_per_account": 1.0,
+    "share_risk_lr_above_0.5": 0.2325
+   },
+   "P": {
+    "account_sum_of_risk_above_0.1": 1.75679860902179,
+    "account_sum_of_risk_above_0.5": 0.6983102034480568,
+    "mean_guard": 0.28066513695082124,
+    "mean_risk_lr": 0.7610719130843989,
+    "sessions_per_account": 2.6575,
+    "share_risk_lr_above_0.5": 0.9769520225776105
+   }
+  }
+ }
+}

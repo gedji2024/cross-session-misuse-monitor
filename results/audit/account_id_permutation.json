@@ -1,0 +1,71 @@
+{
+ "arms": {
+  "A2_accumulator": {
+   "incident_seed_outcomes": 400,
+   "incident_seed_outcomes_changed_b8": 0,
+   "recall_b16_original_ids": 0.8175,
+   "recall_b16_permuted_ids": 0.8175,
+   "recall_b32_original_ids": 0.985,
+   "recall_b32_permuted_ids": 0.985,
+   "recall_b4_original_ids": 0.385,
+   "recall_b4_permuted_ids": 0.385,
+   "recall_b8_original_ids": 0.585,
+   "recall_b8_permuted_ids": 0.585
+  },
+  "A3c_tagcount": {
+   "incident_seed_outcomes": 400,
+   "incident_seed_outcomes_changed_b8": 0,
+   "recall_b16_original_ids": 0.9275,
+   "recall_b16_permuted_ids": 0.9275,
+   "recall_b32_original_ids": 0.965,
+   "recall_b32_permuted_ids": 0.965,
+   "recall_b4_original_ids": 0.5825,
+   "recall_b4_permuted_ids": 0.5825,
+   "recall_b8_original_ids": 0.8025,
+   "recall_b8_permuted_ids": 0.8025
+  },
+  "ID_order_control": {
+   "incident_seed_outcomes": 400,
+   "incident_seed_outcomes_changed_b8": 240,
+   "recall_b16_original_ids": 0.96,
+   "recall_b16_permuted_ids": 0.2,
+   "recall_b32_original_ids": 1.0,
+   "recall_b32_permuted_ids": 0.355,
+   "recall_b4_original_ids": 0.4125,
+   "recall_b4_permuted_ids": 0.0425,
+   "recall_b8_original_ids": 0.615,
+   "recall_b8_permuted_ids": 0.11
+  },
+  "LEA": {
+   "incident_seed_outcomes": 2000,
+   "incident_seed_outcomes_changed_b8": 0,
+   "recall_b16_original_ids": 0.9995,
+   "recall_b16_permuted_ids": 0.9995,
+   "recall_b32_original_ids": 1.0,
+   "recall_b32_permuted_ids": 1.0,
+   "recall_b4_original_ids": 0.7344999999999999,
+   "recall_b4_permuted_ids": 0.7344999999999999,
+   "recall_b8_original_ids": 0.9584999999999999,
+   "recall_b8_permuted_ids": 0.9584999999999999
+  }
+ },
+ "incident_accounts": 1600,
+ "incident_accounts_with_original_id_below_16": 1600,
+ "note": "post hoc; test split, condition k4; frozen configurations and models; seeded permutation of account identifiers per stream",
+ "permutation_seed": 20261231,
+ "permuted_LEA_minus_A2_accumulator": {
+  "ci_high": 0.4175,
+  "ci_low": 0.32900000000000007,
+  "diff": 0.37349999999999994,
+  "mean_a": 0.9584999999999999,
+  "mean_b": 0.585
+ },
+ "permuted_LEA_minus_A3c_tagcount": {
+  "ci_high": 0.1955,
+  "ci_low": 0.11649999999999999,
+  "diff": 0.15600000000000003,
+  "mean_a": 0.9584999999999999,
+  "mean_b": 0.8025
+ },
+ "streams": 100
+}

@@ -1,0 +1,105 @@
+{
+ "A2_vs_A4_k4": {
+  "incidents": 400,
+  "incidents_with_different_outcome_b8": 98,
+  "recall_b16_A2": 0.8175,
+  "recall_b16_A4": 0.8625,
+  "recall_b32_A2": 0.985,
+  "recall_b32_A4": 0.995,
+  "recall_b4_A2": 0.385,
+  "recall_b4_A4": 0.33,
+  "recall_b8_A2": 0.585,
+  "recall_b8_A4": 0.585,
+  "share_of_alert_slots_with_different_anchor_b8": 0.5925
+ },
+ "LEA_k4_b8_packs": {
+  "alerts": 4000,
+  "crediting_alerts": 1917,
+  "crediting_alerts_with_foreign_sessions": 541,
+  "mean_foreign_sessions_crediting": 0.5221700573813249,
+  "mean_pack_size_crediting": 7.920709441836203,
+  "share_crediting_alerts_with_foreign_sessions": 0.2822117892540428
+ },
+ "configurations_evaluated_on_dev_validation": {
+  "round1": {
+   "A0_random": 1,
+   "A0c_count": 1,
+   "A1_stateless": 3,
+   "A2_accumulator": 24,
+   "A2g_account_gbt": 4,
+   "A3_cluster": 24,
+   "A3c_tagcount": 24,
+   "A4_inventory": 9,
+   "A5h_graph": 14,
+   "LEA": 16,
+   "LEA_acct": 12,
+   "LEA_art": 18,
+   "LEA_noart": 16
+  },
+  "round2": {
+   "A0_random": 1,
+   "A0c_count": 1,
+   "A1_stateless": 3,
+   "A2_accumulator": 24,
+   "A2g_account_gbt": 4,
+   "A3_cluster": 18,
+   "A3c_tagcount": 15,
+   "A4_inventory": 9,
+   "A5g_gat": 10,
+   "A5g_gcn": 10,
+   "A5g_gin": 10,
+   "A5g_sage": 10,
+   "A5h_graph": 16,
+   "A5m_mlp": 10,
+   "A5t_gbt": 10,
+   "LEA": 15,
+   "LEA_acct": 12,
+   "LEA_art": 11,
+   "LEA_components": 16,
+   "LEA_noart": 15
+  }
+ },
+ "note": "post hoc; recomputed from results/test/*.csv.gz and results/dev/tuning*.csv",
+ "stress_anchor_kinds_b8": {
+  "A0_random": {
+   "alerts": 4000,
+   "benign_singleton": 905,
+   "benign_workflow": 474,
+   "incident": 461,
+   "lookalike_partial_chain": 285,
+   "lookalike_singleton": 1875
+  },
+  "A1_stateless": {
+   "alerts": 800,
+   "benign_singleton": 0,
+   "benign_workflow": 0,
+   "incident": 184,
+   "lookalike_partial_chain": 91,
+   "lookalike_singleton": 525
+  },
+  "A2_accumulator": {
+   "alerts": 800,
+   "benign_singleton": 0,
+   "benign_workflow": 1,
+   "incident": 2,
+   "lookalike_partial_chain": 788,
+   "lookalike_singleton": 9
+  },
+  "A5g_gcn": {
+   "alerts": 4000,
+   "benign_singleton": 4,
+   "benign_workflow": 1208,
+   "incident": 704,
+   "lookalike_partial_chain": 493,
+   "lookalike_singleton": 1591
+  },
+  "LEA": {
+   "alerts": 4000,
+   "benign_singleton": 0,
+   "benign_workflow": 2540,
+   "incident": 10,
+   "lookalike_partial_chain": 1395,
+   "lookalike_singleton": 55
+  }
+ }
+}

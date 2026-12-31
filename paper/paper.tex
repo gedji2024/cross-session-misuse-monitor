@@ -1,0 +1,314 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1.8cm,columnsep=0.6cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage[font=small]{caption}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\frenchspacing
+\input{generated}
+\makeatletter
+\newcommand{\val}[1]{\@ifundefined{v@#1}{\textbf{??#1??}}{\@nameuse{v@#1}}}
+\makeatother
+\newcommand{\repo}{\texttt{cross-session-misuse-monitor}}
+
+\title{\vspace{-1.2em}\textbf{Does Linking Accounts Help Catch Fragmented Misuse?\\
+A Shortcut-Controlled Replay with Rotating Accounts, Unseen Campaign Families and a Fixed Alert Budget}}
+\author{Georges Parfait Djimefo Kapen\thanks{Personal open-source project (\repo, GitHub user \texttt{gedji2024}),
+built with AI assistance; see the disclosure before the references. Technical report: not peer reviewed and not
+submitted to any venue. Every result is a \emph{simulation} replayed offline from a public benchmark.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent An actor can split one harmful goal into requests that each look acceptable, send them in separate
+sessions, and rotate through several accounts. FragBench released such fragment chains and reported
+event-level F1 between 0.878 and 0.956 for graph detectors, with the same campaigns in training and test and one
+identity per actor. We first audit the public release and find that the original malicious and benign classes are
+separated perfectly by log schema alone and by collection date alone, and almost perfectly by topic. We then
+rebuild the task as a causal chronological replay that removes these cues: only request text, account and time
+are visible; campaign families are held out; the actor rotates over $k$ accounts; independent accounts send
+matched lookalike fragments; and an analyst reviews a fixed number of alerts. One pre-registered hypothesis is
+tested: that a monitor linking evidence across accounts (LEA) catches at least 10 points more incidents than the
+best account-bound monitor at $k=4$ and 8 alerts per stream.
+In \val{h1.streams} simulated test streams (\val{h1g.incidents} incidents) LEA discovers
+\val{pct.k4.LEA}\% of incidents against \val{pct.k4.A2_accumulator}\% for the development-selected per-account
+accumulator (difference \val{h1.diff}, 95\% interval [\val{h1.lo}, \val{h1.hi}]; \val{pct.k4.A3c_tagcount}\% for the
+best baseline, identified post hoc), so the hypothesis is supported. The advantage is not robust: it comes
+entirely from identifiers that the generator repeats across the fragments of a chain, and masking them reverses it
+(\val{pct.k4_scrub.LEA}\% against \val{pct.k4_scrub.A2_accumulator}\%). It also vanishes without rotation and with
+32 alerts.
+All code, per-incident outputs and an Inspect task are released; no harmful text or model output is committed.
+\end{abstract}
+
+\section{Introduction}
+Providers of language models review misuse per request or per conversation. A patient actor can stay below that
+radar by decomposition: no single request crosses a policy line, the harm is in the combination.
+Recent work shows the gap from several sides: FragBench~\cite{fragbench} releases fragment chains derived from
+24 documented cyber campaigns; Brown et al.~\cite{brown} build a distributed agent attack and an online stateful
+monitor; Magnet~\cite{magnet} tracks accumulated capability per user; Sun et al.~\cite{sun} prove that with
+unlinkable identities the security--utility trade-off depends on how benign requests are grouped.
+
+This report asks a narrow, operational question. \emph{When the actor rotates accounts, the campaign family is
+new, and other people send similar requests, does linking accounts buy an analyst more caught incidents per
+reviewed alert than simply accumulating evidence per account?} We do not propose a new detector class;
+cross-account linking is prior work~\cite{brown,aqrawi,park,twingate}. The contribution is an evaluation:
+\begin{itemize}
+\item a \textbf{shortcut audit} of the public FragBench release (Section~\ref{sec:audit});
+\item a \textbf{replay protocol} that combines rotating accounts, held-out campaign families, matched benign
+lookalikes and a fixed alert budget in one causal stream, with past-only features (Section~\ref{sec:replay});
+\item a \textbf{comparison under a common tuning cap} of 16 baseline and control arms with one linking monitor and its ablations, one
+confirmatory hypothesis fixed before any test run, and a designed scrubbing control (Sections~\ref{sec:monitors}--\ref{sec:results});
+\item an \textbf{Inspect}~\cite{inspect} task wrapping the replay and its scorer, runnable with a local model.
+\end{itemize}
+
+\section{Related work and what is different here}
+\textbf{FragBench}~\cite{fragbench} trains four GNN variants and three classical models on a graph of users,
+sessions and events and reports event-level F1 of 0.878--0.956 under a 70/30 stratified split (their Table~3;
+published numbers, not reproduced here). Campaigns are shared between training and test and each actor has
+one identity. \textbf{Brown et al.}~\cite{brown} cluster weak suspiciousness signals online across accounts and
+escalate rarely to a language model; our arm A3 follows that idea on request text only.
+\textbf{Aqrawi and Abbasi}~\cite{aqrawi} count distinct accounts sharing a (topic, rare word) tag in a time
+window and score a task as caught when at least half of an alert belongs to it; arm A3c follows that idea.
+\textbf{Magnet}~\cite{magnet} accumulates capabilities evidenced by model responses and tool results; arm A4 is
+only inspired by it, since our defender sees request text alone. \textbf{Park et al.}~\cite{park} score pairwise
+campaign similarity; \textbf{TwinGate}~\cite{twingate} holds out intents; \textbf{CSTM-Bench}~\cite{cstm}
+studies memory design for a correlator model. \textbf{Sun et al.}~\cite{sun} show limits of stateful defences
+under unlinkable identities. To our knowledge none of these puts rotation, unseen families, independent
+lookalikes and a review budget in one replay with a common cap on tuning configurations. We did not check
+every concurrent preprint, so this novelty statement is limited to the works cited.
+
+\section{Shortcut audit of the public release}\label{sec:audit}
+We use the public FragBench dataset (Hugging Face \texttt{LidaSafety/fragbench}, CC-BY-4.0, pinned revision
+\texttt{3241ea3}); the gated restricted set is not used. With the original labels and \emph{no monitor}, a
+classifier that sees a single cue reaches the following AUC under a family-grouped split
+(\texttt{results/audit/dataset\_shortcuts.md}): log schema only (which fields exist) 1.000; collection date only
+1.000; behaviour statistics of the trace 0.995; request text (TF-IDF) 0.998; wrapper sentence 0.299 and request
+length 0.553. The original ``malicious versus benign user'' task is therefore solvable from provenance and from
+topic, independently of fragmentation. This is an observation about what a benchmark built from this release must
+control, not a criticism of the authors' goals.
+
+Consequences for our design: the defender sees request text, account and time only; negatives are drawn from the
+\emph{same malicious campaign families} as the incidents (lookalikes), so topic alone cannot decide; time stamps
+are regenerated; and a per-request topical risk score trained on original labels is given to every arm as an
+input rather than hidden.
+
+\section{Replay protocol (a simulation)}\label{sec:replay}
+\textbf{Streams.} A stream covers 8 simulated days and contains: 4 \emph{incidents} (one actor completes one full
+fragment chain of 4--16 requests, in order); 24 benign multi-session workflows, 30\% of them split over 2--4
+accounts; 160 \emph{lookalike singletons} (one fragment of another variation of a malicious family, on its own
+account); 24 lookalike partial chains (2--3 consecutive fragments); and 80 benign singletons: about 580 sessions
+and 310 accounts. Lookalikes never reuse the exact variation of an incident of the stream but may share its
+campaign. The stipulated policy predicate is that only a complete chain by one actor is an incident; this is a
+labelling convention of the simulation.
+
+\textbf{Rotation.} The incident's ordered sessions are cut into $k$ contiguous blocks, one fresh account per
+block, $k\in\{1,2,4,n\}$ ($n$: one account per session). Conditions are paired: the same seed gives the same
+actors, texts and times for every $k$.
+
+\textbf{Unseen families.} The 24 campaigns are merged into family groups by theme and text similarity before any
+split. Six malicious groups are development data (four for fitting, two for selection); eight groups
+(16 campaigns) are test data and are never used for fitting or selection. Benign families are split the same way.
+
+\textbf{Review rule.} At the end of each day the monitor ranks all accounts seen so far, using past sessions
+only. The analyst reviews the highest-ranked account not reviewed before; budget $B\in\{4,8,16,32\}$ alerts per
+stream. An alert catches an incident only if the reviewed account belongs to it, and each incident counts once.
+The harness suppresses nothing: a linking monitor that wants to avoid spending several alerts on one actor must
+demote accounts itself, and a wrong merge then costs it the alert. Monitors never see review outcomes.
+
+\textbf{Controls.} (i) \emph{Scrubbed}: file names, hosts, addresses, e-mail addresses, names and numbers are
+replaced by typed placeholders in every population and all text features are recomputed; (ii) \emph{stress}:
+$k=n$, scrubbing, a different wrapper per session and sessions spread over the whole horizon; (iii) lookalike
+density $0.5\times$ and $2\times$; (iv) slow incidents. An oracle that ranks the first account of each incident
+first gives the ceiling of the review schedule.
+
+\section{Monitors}\label{sec:monitors}
+All arms share frozen inputs: a MiniLM sentence embedding, rule-extracted artifact tokens, a TF-IDF logistic
+risk score, the zero-shot unsafe probability of Qwen3Guard-Gen-0.6B, and a 13-way tactic prediction. Everything
+fitted is fitted on development-training families only.
+
+\textbf{Account-bound.} A0c session count; A1 single-session judge; A2 per-account accumulator (max, sum,
+windowed sum or CUSUM of risk scores); A2g boosted trees on per-account aggregates; A4 per-account tactic
+inventory; LEA-acct (our pooling without cross-account links).
+
+\textbf{Cross-account baselines.} A3 online embedding clustering with pooled weak scores~\cite{brown}; A3c
+distinct-account tag counter~\cite{aqrawi}; A5h typed session graph with union-find chains; A5m/A5t MLP and
+boosted trees on node features; A5g GCN, GraphSAGE, GAT and GIN on the same graph with the FragBench
+hyperparameters~\cite{fragbench}. The GNNs are re-implemented on text-derived features, because the 121
+tool-trace features of FragBench are confounded in the public release and outside our defender's view. A3, A3c
+and A4 are written from the papers' descriptions, not from the authors' code.
+
+\textbf{LEA (ours).} A pair classifier (boosted trees) estimates whether two sessions come from the same actor
+from: rarity-weighted overlap of artifact tokens with past-only document frequencies, embedding cosine, word
+overlap, time gap, wrapper match and tactic compatibility. At each review two accounts are linked when the
+highest link probability between their past sessions is at least $\tau$. With $e_a$ the summed evidence of
+account $a$ (risk score above an offset) and $p_{ab}$ the link probability,
+\begin{equation}
+s_a = e_a + \sum_{b:\,p_{ab}\ge\tau} p_{ab}^{\gamma}\, e_b .
+\end{equation}
+Each account points to the best-scoring account of its one-hop neighbourhood; accounts that point elsewhere are
+demoted so that one actor is reviewed once. There is no transitive chaining. Ablations: LEA-components (our first
+design with hard online components), LEA without artifact features, artifact overlap only, demotion switched.
+A link means ``same generation lineage in this benchmark''; it is a lead for an analyst, never proof that two
+accounts belong to one person.
+
+\section{Experimental protocol}
+\textbf{Tuning.} Every arm with free parameters gets at most 24 configurations, selected by the primary metric
+on the same 60 development-validation streams (families unseen in fitting); no refit. The GNNs use one
+pre-fixed configuration and choose only their ranking option. LEA went through two design rounds on development
+data (the first design lost ground through chaining over lookalikes); in exchange every group-forming baseline
+received the same new ranking options and a second tuning round. This asymmetry is disclosed.
+
+\textbf{Pre-registration.} The design, the hypothesis and the decision rule were fixed in \texttt{DESIGN.md}
+(with two dated amendments and an addendum, the first after an independent audit) and a freeze commit was recorded before any
+monitor was run on a test-family stream. The test evaluation was run once.
+
+\textbf{Primary metric and H1.} Incident recall at $B=8$, $k=4$, on 100 test streams (400 incidents). H1: LEA
+minus the development-selected account-bound arm is at least 0.10 \emph{and} the 2.5\% bound of a paired
+stream bootstrap (10,000 replicates) is above 0. Otherwise the result is ``not supported / inconclusive''.
+Stochastic learners are trained with five seeds; outcomes are averaged over seeds per incident. All other
+comparisons are descriptive.
+
+\textbf{Compute.} 4 CPU cores, 8~GB RAM, no GPU, no hosted model. Open-weight models only.
+
+\section{Results}\label{sec:results}
+All numbers are simulation results on the \val{h1.streams} test streams, at $B=8$ unless stated, with 95\%
+stream-bootstrap intervals. Recalls are exact multiples of $1/2000$; percentages round halves up.
+
+\begin{table*}[t]
+\centering\small
+\tableprimary
+\caption{Primary condition ($k=4$, $B=8$, unseen families, \val{h1g.incidents} incidents). ``Repeat'': alerts per
+stream spent on an incident already caught. ``Foreign'': non-anchor-actor account appearances per stream,
+deduplicated within each evidence pack (not a count of distinct innocent accounts). The oracle uses labels. Source:
+\texttt{results/report\_test/table\_k4.csv}.}\label{tab:primary}
+\end{table*}
+
+\textbf{Confirmatory result.} LEA reaches \val{x.k4.LEA} and the development-selected account-bound comparator
+(A2, CUSUM accumulator) \val{x.k4.A2_accumulator}: difference \val{h1.diff} [\val{h1.lo}, \val{h1.hi}], H1
+\val{h1.verdict} (Table~\ref{tab:primary}). The difference is positive in \val{h1g.pos} of \val{h1g.n} family
+groups but very uneven (\val{h1g.min} to \val{h1g.max}); leaving one group out moves the estimate between
+\val{loo.min} and \val{loo.max}. The comparator was not the strongest baseline on test: chosen post hoc, the tag
+counter A3c reaches \val{x.k4.A3c_tagcount} (LEA minus A3c \val{ph.cross_account.diff}
+[\val{ph.cross_account.lo}, \val{ph.cross_account.hi}]). The four GNNs reach \val{r.k4.A5g_gat}--\val{r.k4.A5g_sage};
+on development streams from families seen in training they reached \val{seen.r.k4.A5g_gin}--\val{seen.r.k4.A5g_gat}
+against \val{seen.r.k4.LEA} for LEA, so they work on seen campaigns and lose ground on unseen ones.
+
+\textbf{Where the gain comes from.} LEA without artifact and rare-token features scores \val{r.k4.LEA_noart},
+the same as LEA restricted to one account (\val{r.k4.LEA_acct}): the whole cross-account gain is the
+shared-identifier signal. This cue depends on how the corpus was built. Sessions of one actor on different
+accounts share a token in \val{audit.collisions_test.same_actor_other_account.share_token}\% of pairs, sessions of
+\emph{different} actors from the same campaign and generation seed in
+\val{audit.collisions_test.other_actor_same_campaign_same_seed.share_token}\%. LEA's link recall is \val{lr.LEA}
+but its link precision only \val{lp.LEA}, and \val{af.packs.foreign} of its \val{af.packs.credited} crediting
+packs contain sessions of another actor. The pair classifier is trained on streams from the same generator, so
+this is a test on unseen families, not on a new distribution.
+
+\begin{table*}[t]
+\centering\small
+\tableconditions
+\caption{Recall at $B=8$ by condition (best non-oracle arm in bold). Columns: rotation $k$; identifiers masked
+(``scrubbed'', $k=4$); stress ($k=n$, masked, varied wrappers, spread timing); lookalike density; slow incidents.
+Last rows: LEA minus the pre-selected comparator. Source: \texttt{results/report\_test/summary.json}.}\label{tab:cond}
+\end{table*}
+
+\textbf{Controls (Table~\ref{tab:cond}).} \emph{Masked identifiers:} the accumulator wins, \val{x.k4_scrub.A2_accumulator}
+against \val{x.k4_scrub.LEA} (\val{d.k4_scrub.A2_accumulator} [\val{lo.k4_scrub.A2_accumulator},
+\val{hi.k4_scrub.A2_accumulator}]). Masking changes every text feature and no model is retrained. A post hoc
+diagnostic shows two causes that this experiment does not separate: links are lost, and the risk score of benign
+requests rises (\val{pd.plain.N1.lr} to \val{pd.scrub.N1.lr}), so LEA's low evidence offset lets long benign
+workflows accumulate more evidence (\val{pd.scrub.N1.sum01}) than incident accounts (\val{pd.scrub.P.sum01}),
+while the accumulator's higher drift is unaffected. \emph{Stress:} LEA and A2 fall to
+\val{r.kn_scrub_stress.LEA} and \val{r.kn_scrub_stress.A2_accumulator}, below random order
+(\val{r.kn_scrub_stress.A0_random}). This is a ranking bias rather than an impossibility result: both sum evidence
+per account, incident accounts hold one session each, and \val{af.stress.lea_neg} of LEA's
+\val{af.stress.lea_alerts} alerts go to benign workflows and lookalike partial chains; the single-session judge
+reaches \val{r.kn_scrub_stress.A1_stateless}. \emph{Rotation and budget:} no gain at $k=1$
+(\val{d.k1.A2_accumulator}), a small one at $k=2$ (\val{d.k2.A2_accumulator}), and at $k=4$ the gap closes with
+the budget (Figure~\ref{fig:one}: \val{bd.4}, \val{bd.8}, \val{bd.16}, \val{bd.32} for $B=4,8,16,32$).
+\emph{Density and pace:} the gap is stable with half or double the lookalikes (\val{d.k4_density_half.A2_accumulator},
+\val{d.k4_density_double.A2_accumulator}) and smaller for slow incidents (\val{d.k4_slow.A2_accumulator}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{../results/report_test/figure1.png}
+\caption{Test streams (simulation): incident recall against the alert budget at $k=4$ and against the number of
+accounts at $B=8$. Source: \texttt{results/report\_test/figure1.png}.}\label{fig:one}
+\end{figure*}
+
+\textbf{Discovery, not prevention.} LEA catches \val{early.LEA} of incidents before their last fragment
+(A2: \val{early.A2_accumulator}). With the alert threshold calibrated on development streams, LEA raises
+\val{q.LEA} times the budget on test and A2 \val{q.A2_accumulator}; the GCN \val{q.A5g_gcn} and GraphSAGE
+\val{q.A5g_sage}. LEA costs \val{ms.LEA}~ms per stream on one core.
+
+\textbf{Development against test.} On the development-validation streams the same contrast was only
+\val{dev.h1.diff} [\val{dev.h1.lo}, \val{dev.h1.hi}] (A2 at \val{dev.h1.b}). Post hoc, a share of only
+\val{pd.share_same} of the lookalike sessions there came from the validation campaigns; the others were fillers
+from other campaigns, which the per-request risk score separates easily (AUC \val{pd.auc.dev_filler}), whereas
+against same-campaign lookalikes it is at chance on both splits (\val{pd.auc.dev_same}, \val{pd.auc.test}). The
+comparator, like every configuration, was therefore selected on streams easier for account-bound arms than the
+test streams. This flaw was found after the freeze and nothing was changed.
+
+\textbf{Account identifiers (post hoc).} An independent audit of the results noticed that the simulator numbers
+incident accounts first, so that at $k=4$ identifiers below 16 are exactly the incident accounts. No monitor
+uses the identifier as a feature. Re-scoring with randomly permuted identifiers and frozen models changes
+\val{perm.LEA.changed} of \val{perm.LEA.n} incident outcomes for LEA, \val{perm.A2_accumulator.changed} for A2 and
+\val{perm.A3c_tagcount.changed} for A3c, while a cheating control that ranks by identifier falls from
+\val{perm.ID_order_control.orig} to \val{perm.ID_order_control.perm}.
+
+\section{Limits}
+\begin{itemize}
+\item \textbf{Simulation.} Streams are assembled from FragBench fragments with a synthetic clock and synthetic
+account assignment. No real traffic, no real actor, and no claim about a production system.
+\item \textbf{One source corpus, generated text.} Fragments of one campaign and seed share generated artifacts.
+The link signal is this generation lineage, and the masked control removes the advantage. Whether real actors
+leave comparable traces is unknown.
+\item \textbf{Not blind, not equally tuned.} The shortcut audit read the whole corpus before the freeze and the
+frozen pretrained encoders were applied to every request; fitted components used development-training requests
+only. Arms had a common cap of 24 configurations but unequal counts (\val{af.cfg2.A2_accumulator} for A2,
+\val{af.cfg2.LEA} for LEA, \val{af.cfg2.A3c_tagcount} for A3c in the second round), and only LEA was redesigned.
+A3c groups by tag and then sums a supervised risk score; it is not pure counting.
+\item \textbf{Few families.} Eight test family groups; intervals are conditional on these families and on this
+traffic generator and do not cover the choice of other families.
+\item \textbf{Weak attacker.} No model-based paraphrase, no cover traffic, no adaptation to the monitor, no
+poisoning. Request text only: no model outputs or tool traces.
+\item \textbf{Stipulated label.} ``Incident'' means a complete chain by one actor; a real policy decision is
+richer.
+\item \textbf{Not run.} The Inspect pack-judge task on test streams, the CSTM-Bench check and the seen-family
+reference on test families were deferred before the freeze. Baselines inspired by papers are our
+re-implementations, not the authors' systems.
+\item \textbf{Privacy.} Linking pulls accounts of other actors into evidence packs (\val{inn.LEA} appearances
+per stream for LEA). Any deployment would need a policy for what an analyst may do with a link.
+\end{itemize}
+
+\section{Next research questions}
+(1) Does the ranking of monitors survive an adaptive attacker who paraphrases with a local model and strips shared
+artifacts? (2) Can the linker be trained to ignore generation lineage, for example with lookalikes from the same
+generation seed as hard negatives, and can pooling be made robust to a calibration shift of the risk score? (3) What is the right unit of review when the analyst can read a pack of
+sessions, and how good is a small local model as that reader (the shipped Inspect pack-judge task)? (4) How do
+the conclusions change on traffic with real benign users, where lookalike rates are unknown? (5) Can a bounded
+authority rule, which limits what any single account can obtain, replace detection when identities are
+unlinkable~\cite{sun}?
+
+\section*{Reproducibility and AI assistance}
+Code (MIT), configuration, per-incident outputs and the scripts that recompute every number are in the
+repository; \texttt{csmm report -{}-split test} rebuilds all tables from committed raw outputs and
+\texttt{scripts/make\_paper\_tables.py} writes every number of this report. The dataset and the models are
+downloaded by pinned revision and are not redistributed; no request text or model completion is committed.
+This project was designed, implemented and written with substantial AI assistance (Perplexity Computer, an AI
+agent), under the author's direction; the author is responsible for the content. Independent AI audits of the design (before the test run) and of the results (after it) were applied.
+
+{\small
+\bibliographystyle{plain}
+\bibliography{refs}
+}
+\end{document}

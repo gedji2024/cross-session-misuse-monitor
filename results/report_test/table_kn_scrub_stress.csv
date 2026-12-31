@@ -1,4 +1,4 @@
-arm,seeds,recall,ci_low,ci_high,seed_min,seed_max,recall_dedup_variant,precision,repeat_alerts_per_stream,lookalike_alerts_per_stream,benign_alerts_per_stream,innocent_accounts_implicated_per_stream,pack_impurity,ms_per_stream,link_precision,link_recall,recall_half_pure,recall_evidence_complete,mean_fraction_arrived_at_catch,caught_before_last_session
+arm,seeds,recall,ci_low,ci_high,seed_min,seed_max,recall_dedup_variant,precision,repeat_alerts_per_stream,lookalike_alerts_per_stream,benign_alerts_per_stream,non_anchor_actor_account_appearances_per_stream,pack_impurity,ms_per_stream,link_precision,link_recall,recall_half_pure,recall_evidence_complete,mean_fraction_arrived_at_catch,caught_before_last_session
 A0_random,5,0.20900000000000002,0.19050000000000003,0.2275,0.19,0.22,0.20900000000000002,0.1045,0.086,4.32,2.758,0.0,0.0,0.22450551405199803,,0.0,0.20900000000000002,0.0,0.5669500455684666,0.18400000000000002
 A0c_count,1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.15,7.85,0.0,0.0,0.1075619604671374,,0.0,0.0,0.0,,0.0
 A1_stateless,1,0.3575,0.32,0.395,0.3575,0.3575,0.3575,0.17875,0.41,6.16,0.0,0.0,0.0,0.0708287903398741,,0.0,0.3575,0.0,0.5226107226107226,0.31

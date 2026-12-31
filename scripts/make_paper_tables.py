@@ -89,7 +89,7 @@ def main() -> None:
     put("h1.cmp", SHORT[h["arm_b"]])
     put("h2.cmp", SHORT[s["h2_descriptive"]["arm_b"]])
     for arm in t.index:
-        for col, key in (("precision", "prec"), ("repeat_alerts_per_stream", "rep"), ("innocent_accounts_implicated_per_stream", "inn"),
+        for col, key in (("precision", "prec"), ("repeat_alerts_per_stream", "rep"), ("non_anchor_actor_account_appearances_per_stream", "inn"),
                          ("lookalike_alerts_per_stream", "look"), ("mean_fraction_arrived_at_catch", "delay"),
                          ("caught_before_last_session", "early"), ("ms_per_stream", "ms"), ("link_precision", "lp"), ("link_recall", "lr")):
             v = t.loc[arm, col]
@@ -97,11 +97,25 @@ def main() -> None:
     for arm, q in s.get("queue_stability_k4", {}).items():
         put(f"q.{arm}", f"{q['alerts_over_budget_ratio']:.2f}")
         put(f"qo.{arm}", f"{q['overflow_share']:.2f}")
+    # every key of the Markdown documents (scripts/render_docs.py) is also available as \val{key}
+    import re
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from render_docs import numbers
+
+    defined = {m.group(1) for line in out if (m := re.match(r"\\@namedef\{v@([^}]*)\}", line))}
+    if split == "test":
+        for key, value in sorted(numbers()[0].items()):
+            if key in defined or re.search(r"[#&%_$^{}~\\]", value) or re.search(r"[#%{}\\]", key):
+                continue
+            if re.fullmatch(r"[+-]\d[\d.]*", value):
+                value = value.replace("-", "$-$").replace("+", "$+$")
+            put(key, value)
     out.append("\\makeatother")
 
     # Table 1: primary condition
     rows = ["\\newcommand{\\tableprimary}{%", "\\begin{tabular}{@{}llrrrrr@{}}", "\\toprule",
-            "Arm & Class & Recall at $B{=}8$ [95\\% CI] & Seeds (min--max) & Prec. & Repeat & Innocent \\\\", "\\midrule"]
+            "Arm & Class & Recall at $B{=}8$ [95\\% CI] & Seeds (min--max) & Prec. & Repeat & Foreign \\\\", "\\midrule"]
     order = [a for a in LABELS if a in t.index]
     last = ""
     for arm in order:
@@ -114,7 +128,7 @@ def main() -> None:
         seeds = f"{r['seed_min']:.3f}--{r['seed_max']:.3f}" if r["seeds"] > 1 else "--"
         rows.append(
             f"{name} & {k} & {r['recall']:.3f} [{r['ci_low']:.3f}, {r['ci_high']:.3f}] & {seeds} & {r['precision']:.3f} & "
-            f"{r['repeat_alerts_per_stream']:.2f} & {r['innocent_accounts_implicated_per_stream']:.1f} \\\\"
+            f"{r['repeat_alerts_per_stream']:.2f} & {r['non_anchor_actor_account_appearances_per_stream']:.1f} \\\\"
         )
     rows += ["\\bottomrule", "\\end{tabular}}"]
     out += rows
@@ -122,7 +136,7 @@ def main() -> None:
     # Table 2: conditions, selected arms
     conds = [c for c in COND if c in s["recall_b8_by_condition"]]
     arms2 = [a for a in ("A1_stateless", "A2_accumulator", "A2g_account_gbt", "A4_inventory", "A3_cluster", "A3c_tagcount", "A5h_graph",
-                         "A5t_gbt", "A5g_gcn", "A5g_sage", "LEA_acct", "LEA_noart", "LEA", "Oracle_reference") if a in t.index]
+                         "A5t_gbt", "A5g_gcn", "A5g_sage", "LEA_acct", "LEA_noart", "LEA_components", "LEA", "Oracle_reference") if a in t.index]
     rows = ["\\newcommand{\\tableconditions}{%", "\\begin{tabular}{@{}l" + "r" * len(conds) + "@{}}", "\\toprule",
             "Arm & " + " & ".join(COND[c] for c in conds) + " \\\\", "\\midrule"]
     for arm in arms2:
@@ -131,7 +145,7 @@ def main() -> None:
             vals = s["recall_b8_by_condition"][c]
             best = max(v for a, v in vals.items() if a != "Oracle_reference")
             v = vals.get(arm)
-            cells.append("--" if v is None else (f"\\textbf{{{v:.3f}}}" if abs(v - best) < 1e-12 else f"{v:.3f}"))
+            cells.append("--" if v is None else (f"\\textbf{{{v:.3f}}}" if abs(v - best) < 1e-12 and arm != "Oracle_reference" else f"{v:.3f}"))
         rows.append(f"{SHORT[arm]} & " + " & ".join(cells) + " \\\\")
     cmp_ = h["arm_b"]
     cells = []
@@ -139,11 +153,13 @@ def main() -> None:
         k = s.get("contrasts_b8_by_condition", {}).get(c, {}).get(cmp_)
         cells.append("--" if k is None else sg(k["diff"]))
     rows += ["\\midrule", "LEA $-$ " + SHORT[cmp_].split(" ")[0] + " & " + " & ".join(cells) + " \\\\"]
-    cells = []
-    for c in conds:
-        k = s.get("contrasts_b8_by_condition", {}).get(c, {}).get(cmp_)
-        cells.append("--" if k is None else f"[{k['ci_low']:+.2f}, {k['ci_high']:+.2f}]".replace("-", "$-$").replace("+", "$+$"))
-    rows += ["\\quad 95\\% interval & " + " & ".join(cells) + " \\\\", "\\bottomrule", "\\end{tabular}}"]
+    for label, key in (("\\quad 95\\% interval, lower", "ci_low"), ("\\quad 95\\% interval, upper", "ci_high")):
+        cells = []
+        for c in conds:
+            k = s.get("contrasts_b8_by_condition", {}).get(c, {}).get(cmp_)
+            cells.append("--" if k is None else sg(k[key]))
+        rows.append(label + " & " + " & ".join(cells) + " \\\\")
+    rows += ["\\bottomrule", "\\end{tabular}}"]
     out += rows
     (ROOT / "paper" / "generated.tex").write_text("\n".join(out) + "\n")
     print(f"wrote paper/generated.tex from results/report_{split}/ ({len(out)} lines)")

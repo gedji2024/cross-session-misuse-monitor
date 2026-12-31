@@ -66,7 +66,7 @@ def arm_table(inc: pd.DataFrame, st: pd.DataFrame, budget: int = 8) -> pd.DataFr
             "repeat_alerts_per_stream": float(s["repeats"].mean()),
             "lookalike_alerts_per_stream": float(s["alerts_lookalike"].mean()),
             "benign_alerts_per_stream": float(s["alerts_benign"].mean()),
-            "innocent_accounts_implicated_per_stream": float(s["implicated"].mean()),
+            "non_anchor_actor_account_appearances_per_stream": float(s["implicated"].mean()),
             "pack_impurity": float(s["impurity"].mean()),
             "ms_per_stream": float(g["ms"].mean()),
             "link_precision": float(g["link_tp"].sum() / g["link_pred"].sum()) if g["link_pred"].sum() else float("nan"),
@@ -100,6 +100,8 @@ def queue_stability(dev: pd.DataFrame, test: pd.DataFrame, budget: int = 8) -> p
         d = d0[(d0["arm"] == arm) & (d0["seed"] == seed)]
         if d.empty or "top_scores" not in d or d["top_scores"].isna().all():
             continue
+        if "top_scores" not in t or t["top_scores"].isna().all():
+            continue  # outputs written before top scores were stored (seen-family diagnostic)
         pooled = np.sort(np.concatenate([np.array(json.loads(x), dtype=float) for x in d["top_scores"]]))[::-1]
         k = budget * len(d)
         if pooled.size < k:
@@ -208,7 +210,7 @@ def markdown_primary(table: pd.DataFrame) -> str:
     t = table.set_index("arm").loc[order]
     head = (
         "| Arm | Seeds | Recall at B=8 [95% CI] | Recall, half-pure pack | Recall, dedup variant | Precision | "
-        "Repeat alerts | Lookalike alerts | Innocent accounts implicated | ms per stream |\n|---|---|---|---|---|---|---|---|---|---|\n"
+        "Repeat alerts | Lookalike alerts | Non-anchor-actor account appearances (dedup. within pack) | ms per stream |\n|---|---|---|---|---|---|---|---|---|---|\n"
     )
     lines = []
     for arm, r in t.iterrows():
@@ -216,7 +218,7 @@ def markdown_primary(table: pd.DataFrame) -> str:
             f"| {LABELS[str(arm)]} | {int(r['seeds'])} | {fmt(r['recall'])} [{fmt(r['ci_low'])}, {fmt(r['ci_high'])}] | "
             f"{fmt(r['recall_half_pure'])} | {fmt(r['recall_dedup_variant'])} | {fmt(r['precision'])} | "
             f"{fmt(r['repeat_alerts_per_stream'], 2)} | {fmt(r['lookalike_alerts_per_stream'], 2)} | "
-            f"{fmt(r['innocent_accounts_implicated_per_stream'], 2)} | {fmt(r['ms_per_stream'], 1)} |"
+            f"{fmt(r['non_anchor_actor_account_appearances_per_stream'], 2)} | {fmt(r['ms_per_stream'], 1)} |"
         )
     return head + "\n".join(lines) + "\n"
 

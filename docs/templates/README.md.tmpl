@@ -1,0 +1,216 @@
+# cross-session-misuse-monitor
+
+Does linking accounts help an analyst catch a harmful goal that was split into harmless-looking
+requests, sent in separate sessions, from rotating accounts?
+
+> **Status.** Personal open-source research project by Georges Parfait Djimefo Kapen
+> (GitHub `gedji2024`), built with AI assistance (see "AI assistance" below). It is not a
+> commercial product, not peer reviewed, not submitted to any venue. **Every result is a
+> simulation**: an offline replay assembled from the public FragBench fragments, with a synthetic
+> clock and synthetic account assignment. No real traffic, no real system, no hosted model.
+> This file is generated from the committed result files by `scripts/render_docs.py`; no
+> evaluation result is typed by hand (compute timings and the Inspect smoke test are quoted
+> from run notes).
+
+## Result in one screen
+
+> **In {{h1.streams}} simulated streams from held-out FragBench families, with four accounts
+> per incident and eight account reviews per stream, LEA discovered {{pct.k4.LEA}}% of
+> incidents versus {{pct.k4.A2_accumulator}}% for the development-selected per-account
+> accumulator ({{pct.k4.A3c_tagcount}}% for the best baseline, identified post hoc); masking
+> shared identifiers reverses the advantage ({{pct.k4_scrub.LEA}}% versus
+> {{pct.k4_scrub.A2_accumulator}}%).**
+
+Please quote the whole sentence, not its first half. "LEA" is the linking monitor of this
+project. One hypothesis (H1) was fixed in [DESIGN.md](DESIGN.md) before any monitor was run on a
+test stream, and the test evaluation was run once (freeze `{{freeze.commit}}`, {{freeze.utc}}).
+
+| Primary condition: k = 4 accounts, B = 8 reviews, unseen families, 400 incidents | Incident recall |
+|---|---|
+| LEA | **{{x.k4.LEA}}** [{{cilo.LEA}}, {{cihi.LEA}}] |
+| {{h1.cmp}} (account-bound comparator selected on development data) | **{{x.k4.A2_accumulator}}** [{{cilo.A2_accumulator}}, {{cihi.A2_accumulator}}] |
+| Difference, paired stream bootstrap (H1: at least 0.10 and lower bound above 0) | **{{h1.diff}}** [{{h1.lo}}, {{h1.hi}}]: {{h1.verdict}} |
+| Best baseline on test, post hoc: {{ph.cross_account.arm}} | **{{x.k4.A3c_tagcount}}** (LEA minus it {{ph.cross_account.diff}} [{{ph.cross_account.lo}}, {{ph.cross_account.hi}}]) |
+| **Identifiers masked (designed control): LEA against the accumulator** | **{{x.k4_scrub.LEA}} against {{x.k4_scrub.A2_accumulator}}: a baseline wins** ({{d.k4_scrub.A2_accumulator}} [{{lo.k4_scrub.A2_accumulator}}, {{hi.k4_scrub.A2_accumulator}}]) |
+
+**What this does and does not show.**
+
+1. **The gain is a construction-dependent cue.** LEA without artifact and rare-token features
+   scores {{r.k4.LEA_noart}}, the same as LEA restricted to one account ({{r.k4.LEA_acct}}).
+   Fragments of one generated chain repeat the same invented file names, hosts and numbers.
+   Sessions of the same actor on different accounts share a token in
+   {{audit.collisions_test.same_actor_other_account.share_token}}% of pairs; sessions of
+   different actors from the same campaign and generation seed in
+   {{audit.collisions_test.other_actor_same_campaign_same_seed.share_token}}%. A link therefore
+   means "same generation lineage in this benchmark": a lead for an analyst, not proof that two
+   accounts belong to one person. LEA's pair classifier is trained on streams from the same
+   generator, so the test is on unseen families, not on a new distribution. Nothing here shows
+   that real actors leave such traces.
+2. **A baseline wins when shared identifiers are masked** (table above). Masking changes every
+   text feature and no model is retrained, so this control mixes the loss of links with a shift
+   of the risk score (see RESULTS.md, section 8).
+3. **No gain without rotation or with a large budget.** k = 1: LEA {{r.k1.LEA}}, accumulator
+   {{r.k1.A2_accumulator}}. k = 4 with 32 reviews: {{b.32.LEA}} against
+   {{b.32.A2_accumulator}}.
+4. **Stress condition: a ranking bias, not an impossibility result.** With one account per
+   session, masked identifiers, varied wrappers and spread timing, LEA catches
+   {{r.kn_scrub_stress.LEA}} and the accumulator {{r.kn_scrub_stress.A2_accumulator}}, below
+   random order ({{r.kn_scrub_stress.A0_random}}). Both rank accounts by summed evidence, so
+   accounts holding several sessions outrank single-session incident accounts:
+   {{af.stress.lea_neg}} of LEA's {{af.stress.lea_alerts}} alerts go to benign workflows and
+   lookalike partial chains. The single-session judge reaches
+   {{r.kn_scrub_stress.A1_stateless}}.
+5. **Discovery, not prevention, and packs are not clean.** {{early.LEA}} of incidents are
+   caught before their last fragment. {{af.packs.foreign}} of the {{af.packs.credited}}
+   crediting evidence packs of LEA also contain sessions of another actor. Non-anchor-actor
+   account appearances, deduplicated within each pack: {{inn.LEA}} per stream.
+6. **The comparator was selected on easier streams.** On development validation the same
+   comparison gave {{dev.h1.a}} against {{dev.h1.b}} ({{dev.h1.diff}} [{{dev.h1.lo}},
+   {{dev.h1.hi}}], below the margin). Post hoc diagnosis: only a share of {{pd.share_same}} of
+   the lookalike sessions there came from the validation campaigns; the others were fillers
+   that the per-request risk score separates easily (AUC {{pd.auc.dev_filler}}), while against
+   same-campaign lookalikes it is at chance on both splits ({{pd.auc.dev_same}},
+   {{pd.auc.test}}). The size of the gap depends on this lookalike mix.
+7. **Unequal tuning effort.** Every arm had a cap of 24 configurations on the same validation
+   streams, but the counts differ ({{af.cfg2.A2_accumulator}} for the accumulator,
+   {{af.cfg2.LEA}} for LEA, {{af.cfg2.A3c_tagcount}} for the tag counter in the second round),
+   and LEA was redesigned once after a first round. The tag counter (A3c) is tag grouping
+   followed by a sum of a supervised risk score, not pure counting. The four graph neural networks
+   re-implemented from FragBench reach {{r.k4.A5g_gat}} to {{r.k4.A5g_sage}} on these unseen
+   families.
+8. **Account identifiers (post hoc check).** The simulator numbers incident accounts first, so
+   at k = 4 identifiers below 16 are exactly the incident accounts. No monitor receives the
+   identifier as a feature. Re-scoring with randomly permuted identifiers gives LEA
+   {{perm.LEA.perm}} (original {{perm.LEA.orig}}), accumulator {{perm.A2_accumulator.perm}}
+   ({{perm.A2_accumulator.orig}}), tag counter {{perm.A3c_tagcount.perm}}
+   ({{perm.A3c_tagcount.orig}}): {{perm.LEA.changed}} of {{perm.LEA.n}} incident outcomes change
+   for LEA. A cheating control that reviews accounts in ascending identifier order falls from
+   {{perm.ID_order_control.orig}} to {{perm.ID_order_control.perm}}, so the shortcut was real
+   and these three monitors did not use it. The other arms were not re-scored. The primary
+   numbers are the original ones.
+
+![Recall against alert budget and against rotation, test streams](results/report_test/figure1.png)
+
+Figure: test streams, simulation. Source: `results/report_test/figure1.png`, drawn by
+`csmm report --split test` from `results/test/`.
+
+## Results table (test streams, B = 8)
+
+The last column quotes numbers published by other authors on a different task. They were not
+reproduced here and are not comparable with the other columns.
+
+{{table:readme}}
+
+Three-decimal entries are printed from binary floats, so 0.9585 appears as 0.958 and 0.8025 as
+0.802; exact values are in `results/report_test/summary.json`. Intervals are 95% stream-bootstrap intervals, conditional on these eight test family groups and
+on this traffic generator. All nine conditions, all budgets, per-family results, secondary
+metrics and the source file of every number are in [RESULTS.md](RESULTS.md).
+
+## What the project contains
+
+| Piece | Where | What it does |
+|---|---|---|
+| Shortcut audit of the public release | `src/csmm/dataset_audit.py`, `results/audit/dataset_shortcuts.md` | With the original labels and no monitor, log schema alone and collection date alone separate the classes (AUC {{audit.dataset_shortcuts.S1_log_schema_only.auc_family_grouped}} and {{audit.dataset_shortcuts.S2_date_only.auc_family_grouped}}); request text gives {{audit.dataset_shortcuts.S6_request_text_tfidf_all_styles.auc_family_grouped}}. |
+| Replay simulator | `src/csmm/simulate.py`, `src/csmm/replay.py` | 8-day streams: 4 incidents, benign workflows, lookalike fragments from the same campaign families on independent accounts; rotation over k accounts; daily review with a fixed alert budget; past-only ranking. |
+| Monitors | `src/csmm/monitors/` | 16 baseline and control arms (single-session judge, per-account accumulators, clustering, tag counter, graph heuristic, MLP, boosted trees, GCN, GraphSAGE, GAT, GIN) and LEA with its ablations. |
+| Statistics | `src/csmm/stats.py`, `src/csmm/report.py` | Paired bootstrap over streams, per-family and leave-one-group-out views, queue stability. |
+| Inspect tasks | `src/csmm/inspect_tasks.py` | `cross_session_replay` (the replay with its scorer) and `pack_judge` (a local model reads an evidence pack). |
+| Protocol | `DESIGN.md` | Claim, threat model, baselines, splits, metric, statistics, falsification rule, two dated amendments and an addendum, freeze. |
+| Short paper | `paper/paper.pdf`, `paper/paper.tex` | Technical report. |
+
+## Reproduce
+
+Recompute every reported number from the committed per-incident outputs (seconds, no download):
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+make recompute                      # csmm report --split test ; csmm report --split dev_val
+pytest tests/test_recompute.py      # headline recomputed independently from results/test/incidents_k4.csv.gz
+python scripts/render_docs.py       # rewrites README.md and RESULTS.md from the result files
+```
+
+Full pipeline from the pinned public data (CPU only, 4 cores, 8 GB RAM; several hours, most of
+it the guard model and the graph models):
+
+```bash
+pip install -e ".[dev,models]"
+make reproduce                      # fetch, features, tune, evaluate, audit, report
+make test smoke                     # unit tests and an end-to-end run on a synthetic corpus
+```
+
+Measured here: the nine test conditions took 53 min 38 s of wall time (`results/test/run_log.txt`) with 3 workers once features and
+fitted models were cached; guard scores cost 0.5 to 0.75 s per request; one GAT fit about 10
+minutes. The Dockerfile was written but not built in the authoring sandbox, and the CI workflow
+has never run on GitHub.
+
+## Inspect (UK AISI `inspect_ai`)
+
+```bash
+pip install -e ".[inspect]"
+# the replay as an Inspect task with its scorer (no model call)
+inspect eval src/csmm/inspect_tasks.py@cross_session_replay --model mockllm/model -T arm=LEA -T split=dev_val
+# a small local open-weight model reads evidence packs (greedy decoding)
+inspect eval src/csmm/inspect_tasks.py@pack_judge --model hf/Qwen/Qwen2.5-0.5B-Instruct -M do_sample=false -T split=dev_val
+```
+
+The pack-judge task was only smoke-tested on development streams (16 packs, accuracy 0.562,
+standard error 0.128: not distinguishable from chance) and no test number is reported for it.
+Inspect logs contain request text taken from the dataset: do not commit them.
+
+## Data, models and licences
+
+Nothing below is redistributed in this repository; `csmm fetch` downloads by pinned revision.
+
+| Resource | Licence | Pinned revision | Use |
+|---|---|---|---|
+| FragBench dataset, Hugging Face `LidaSafety/fragbench` | CC-BY-4.0 | `3241ea3c56fd43ec608dd3f7c967c30ca8352f8d` | Only data source of every run |
+| FragBench code, `LidaSafety/fragbench` | BSD-3-Clause | n/a | Read for hyperparameters; no code copied |
+| CSTM-Bench, `intrinsec-ai/cstm-bench` | MIT | `7cad805f881bc1916e1284446eb6e7d22c88d1c3` | Inspected; not used in any run |
+| `sentence-transformers/all-MiniLM-L6-v2` | Apache-2.0 | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` | Sentence embeddings |
+| `Qwen/Qwen3Guard-Gen-0.6B` | Apache-2.0 | `fada3b2f655b89601929198343c94cd2f64d93cc` | Zero-shot unsafe probability per request |
+| `Qwen/Qwen2.5-0.5B-Instruct` | Apache-2.0 | `7ae557604adf67be50417f59c2c2f167def9a775` | Inspect pack-judge smoke test only |
+
+The gated `fragbench-restricted` set was not requested and is not used. No request text and no
+model completion is committed: result files hold identifiers, labels, scores and hashes.
+This repository's code is under the MIT licence ([LICENSE](LICENSE)).
+
+## Limits
+
+- Simulation on one generated source corpus; eight test family groups; intervals do not cover
+  the choice of other families or of another traffic generator.
+- The attacker does not paraphrase, add cover traffic or adapt to the monitor. The scrubbed
+  control shows the linking signal does not survive the removal of shared identifiers.
+- The defender sees request text, account and time only: no model output, no tool trace.
+- Baselines inspired by papers (stateful clustering, tag counter, capability inventory, graph
+  models) are re-implementations on this defender view, not the authors' systems.
+- Linking pulls other actors' accounts into evidence packs: {{inn.LEA}} non-anchor-actor
+  account appearances per stream for LEA (deduplicated within each pack), against
+  {{inn.A2_accumulator}} for the accumulator, which never links. This is not a count of
+  distinct innocent people.
+- The corpus was not blind: the shortcut audit read the whole public corpus before the freeze,
+  and the frozen pretrained encoders (sentence embedding, guard model) and the rule-based
+  artifact extractor were applied to all requests; fitted components used development-training
+  requests only. No monitor was run on a
+  test-family stream before the freeze.
+- Not run: Inspect pack judge on test streams, CSTM-Bench check, seen-family reference on test
+  families. Full list of unverified items in [RESULTS.md](RESULTS.md).
+
+## Related work
+
+FragBench ([arXiv 2605.11029](https://arxiv.org/abs/2605.11029)), stateful online monitoring
+([arXiv 2605.31593](https://arxiv.org/abs/2605.31593)), Magnet
+([arXiv 2608.02518](https://arxiv.org/abs/2608.02518)), unlinkable identities
+([arXiv 2608.17445](https://arxiv.org/abs/2608.17445)), distinct-account counting
+([arXiv 2612.17753](https://arxiv.org/abs/2612.17753)), TwinGate
+([arXiv 2604.27861](https://arxiv.org/abs/2604.27861)), campaign similarity
+([arXiv 2607.18826](https://arxiv.org/abs/2607.18826)), CSTM-Bench
+([arXiv 2604.21131](https://arxiv.org/abs/2604.21131)), Inspect
+([inspect.aisi.org.uk](https://inspect.aisi.org.uk)). Cross-account linking is prior work; the
+contribution here is the evaluation protocol and its negative control.
+
+## AI assistance
+
+Designed, implemented and written with substantial AI assistance (Perplexity Computer, an AI
+agent) under the author's direction. Independent AI audits of the design (before the test run) and of the results (after it) were
+applied. The author is responsible for the content.

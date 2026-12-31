@@ -13,3 +13,10 @@ scratch/
 logs/
 data
 cache
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+*.eval
+*.egg-info/

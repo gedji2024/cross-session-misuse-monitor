@@ -1,4 +1,4 @@
-| Arm | Seeds | Recall at B=8 [95% CI] | Recall, half-pure pack | Recall, dedup variant | Precision | Repeat alerts | Lookalike alerts | Innocent accounts implicated | ms per stream |
+| Arm | Seeds | Recall at B=8 [95% CI] | Recall, half-pure pack | Recall, dedup variant | Precision | Repeat alerts | Lookalike alerts | Non-anchor-actor account appearances (dedup. within pack) | ms per stream |
 |---|---|---|---|---|---|---|---|---|---|
 | A0 random order | 1 | 0.154 [0.113, 0.200] | 0.154 | 0.154 | 0.077 | 0.03 | 4.58 | 0.00 | 0.2 |
 | A0c session count | 1 | 0.004 [0.000, 0.013] | 0.004 | 0.004 | 0.002 | 0.00 | 0.08 | 0.00 | 0.1 |

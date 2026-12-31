@@ -1,0 +1,13 @@
+evaluated test k4: 28000 incident rows (353s)
+evaluated test k1: 28000 incident rows (351s)
+evaluated test k2: 28000 incident rows (349s)
+evaluated test kn: 28000 incident rows (350s)
+evaluated test k4_scrub: 28000 incident rows (328s)
+evaluated test kn_scrub_stress: 28000 incident rows (328s)
+evaluated test k4_density_half: 28000 incident rows (275s)
+evaluated test k4_density_double: 28000 incident rows (529s)
+evaluated test k4_slow: 28000 incident rows (350s)
+
+real	53m37.797s
+user	157m30.037s
+sys	0m20.076s
