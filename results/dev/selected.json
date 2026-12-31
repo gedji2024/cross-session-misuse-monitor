@@ -1,0 +1,110 @@
+{
+ "A0_random": {},
+ "A0c_count": {},
+ "A1_stateless": {
+  "local": "lr"
+ },
+ "A2_accumulator": {
+  "local": "lr",
+  "pool": "cusum0.5"
+ },
+ "A2g_account_gbt": {
+  "n_estimators": 200,
+  "num_leaves": 7
+ },
+ "A3_cluster": {
+  "local": "mean",
+  "option": "top",
+  "theta": 0.8
+ },
+ "A3c_tagcount": {
+  "cmax": 8,
+  "option": "top",
+  "score": "sum",
+  "words": false
+ },
+ "A4_inventory": {
+  "local": "lr",
+  "power": 2.0
+ },
+ "A5g_gat": {
+  "chain": null,
+  "option": "rep",
+  "pool": "sum"
+ },
+ "A5g_gcn": {
+  "chain": null,
+  "option": "rep",
+  "pool": "sum"
+ },
+ "A5g_gin": {
+  "chain": null,
+  "option": "rep",
+  "pool": "sum"
+ },
+ "A5g_sage": {
+  "chain": null,
+  "option": "rep",
+  "pool": "sum"
+ },
+ "A5h_graph": {
+  "art_min": 0.5,
+  "cos_min": 0.6,
+  "local": "mean",
+  "option": "top_demote",
+  "word_min": 0.3
+ },
+ "A5m_mlp": {
+  "chain": {
+   "art_min": 0.5,
+   "cos_min": 0.6,
+   "word_min": 0.3
+  },
+  "option": "top",
+  "pool": "sum"
+ },
+ "A5t_gbt": {
+  "chain": {
+   "art_min": 0.5,
+   "cos_min": 0.6,
+   "word_min": 0.3
+  },
+  "option": "top",
+  "pool": "sum"
+ },
+ "LEA": {
+  "demote": true,
+  "gamma": 2.0,
+  "linker": "gbt",
+  "local": "mean",
+  "offset": 0.1,
+  "tau": 0.9
+ },
+ "LEA_acct": {
+  "local": "lr",
+  "offset": 0.1
+ },
+ "LEA_art": {
+  "demote": false,
+  "gamma": 0.0,
+  "linker": "art",
+  "local": "lr",
+  "offset": 0.2,
+  "tau": 0.5
+ },
+ "LEA_components": {
+  "linker": "gbt",
+  "local": "mean",
+  "offset": 0.2,
+  "option": "rep",
+  "tau": 0.9
+ },
+ "LEA_noart": {
+  "demote": true,
+  "gamma": 1.0,
+  "linker": "gbt",
+  "local": "lr",
+  "offset": 0.1,
+  "tau": 0.95
+ }
+}

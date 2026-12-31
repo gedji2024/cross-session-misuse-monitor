@@ -1,0 +1,36 @@
+{
+ "split": "dev_val",
+ "condition": "k4",
+ "streams": 60,
+ "seed": 0,
+ "auc": {
+  "risk_lr": {
+   "session_auc": 0.9399190634840306,
+   "session_auc_vs_lookalike": 0.8640403910266199
+  },
+  "node_mlp": {
+   "session_auc": 0.7196369348852901,
+   "session_auc_vs_lookalike": 0.4664455769328651
+  },
+  "node_gbt": {
+   "session_auc": 0.8969804810503824,
+   "session_auc_vs_lookalike": 0.7891322625591695
+  },
+  "node_gcn": {
+   "session_auc": 0.7936960962100764,
+   "session_auc_vs_lookalike": 0.5606079013335369
+  },
+  "node_sage": {
+   "session_auc": 0.7516588014507422,
+   "session_auc_vs_lookalike": 0.47569331513717106
+  },
+  "node_gat": {
+   "session_auc": 0.7171377291385516,
+   "session_auc_vs_lookalike": 0.47742403420369517
+  },
+  "node_gin": {
+   "session_auc": 0.749981521311291,
+   "session_auc_vs_lookalike": 0.4697887559169339
+  }
+ }
+}

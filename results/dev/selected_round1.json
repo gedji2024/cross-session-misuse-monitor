@@ -1,0 +1,61 @@
+{
+ "A0_random": {},
+ "A0c_count": {},
+ "A1_stateless": {
+  "local": "lr"
+ },
+ "A2_accumulator": {
+  "local": "lr",
+  "pool": "cusum0.5"
+ },
+ "A2g_account_gbt": {
+  "n_estimators": 200,
+  "num_leaves": 7
+ },
+ "A3_cluster": {
+  "local": "mean",
+  "option": "rep",
+  "theta": 0.8
+ },
+ "A3c_tagcount": {
+  "cmax": 8,
+  "option": "all",
+  "score": "sum",
+  "words": false
+ },
+ "A4_inventory": {
+  "local": "lr",
+  "power": 2.0
+ },
+ "A5h_graph": {
+  "art_min": 0.5,
+  "cos_min": 0.8,
+  "local": "mean",
+  "option": "all",
+  "word_min": 0.3
+ },
+ "LEA": {
+  "linker": "gbt",
+  "local": "mean",
+  "offset": 0.2,
+  "option": "rep",
+  "tau": 0.9
+ },
+ "LEA_acct": {
+  "local": "lr",
+  "offset": 0.1
+ },
+ "LEA_art": {
+  "local": "mean",
+  "offset": 0.0,
+  "option": "all",
+  "tau": 0.25
+ },
+ "LEA_noart": {
+  "linker": "gbt",
+  "local": "mean",
+  "offset": 0.3,
+  "option": "rep",
+  "tau": 0.9
+ }
+}
