@@ -514,6 +514,121 @@ reported with the other option as an ablation.
   function of the request, so that the guard model scores each distinct scrubbed request once
   (per-session random placeholders would need about 58,000 extra guard calls on CPU).
 
+## Amendment v3 (2026-12-30, development families only, written before the freeze)
+
+At the time of writing, monitors have been run on development streams only (dev-train for fitting,
+dev-validation for selection, 60 fresh dev-train streams for one diagnostic). **No monitor has been
+run on any test-family stream and no test output exists.** Test-family requests have only passed
+through label-free feature transforms fitted on dev-train (embedding, guard score, TF-IDF, phase
+and risk models), as allowed by A4. Everything below was decided on development data. The primary
+analysis (estimand, review rule, B = 8, k = 4, threshold 0.10, bootstrap) is unchanged.
+
+### B1. What happened on development data (two tuning rounds, both logged)
+
+**Round 1** (`results/dev/tuning_round1.csv`, `results/dev/selected_round1.json`). With the method
+as written in section 6 and A1 (hard online components: sessions joined by link probability ≥ τ,
+evidence pooled per component, ranking option "all" or "representative"), LEA reached a recall at
+B = 8 of 0.854 on dev-validation before its evidence-offset stage, **below** the per-account
+accumulator A2 (0.887), and 0.917 after it: +0.029 over A2, far from the 0.10 margin. A scratch
+analysis on dev-validation (not kept as a result file) gave the reason: at τ = 0.9 the linker's
+cross-account pair precision was about 0.33 at recall 0.96, components chained through lookalike
+singletons, and about a quarter of the alerted component representatives were lookalike accounts,
+so the alert went to an innocent account.
+
+**Redesign (LEA v3, `NeighbourEvidenceMonitor`).** No transitive chaining. At each review, two
+accounts are linked when the highest link probability between any of their past sessions is ≥ τ.
+An account's score is its own accumulated evidence plus the evidence of its linked accounts,
+weighted by (link probability)^γ. Each account points to the best-scoring account of its one-hop
+neighbourhood; an account that points elsewhere is demoted below all non-demoted accounts
+(`demote = true`) or keeps its own score (`demote = false`). Past sessions only; no review outcome
+is used. The first design is kept and reported as the ablation **LEA-components**. The ablation
+"LEA with the other ranking option" of A3 becomes **"LEA, demotion switched"**.
+
+**Equal treatment.** Because LEA received a second design round, every group-forming baseline was
+given the corresponding ranking options and re-tuned in **round 2** (`results/dev/tuning.csv`,
+`results/dev/selected.json`): options `rep`, `all`, plus two new ones, `top` (the group's account
+with the highest own score receives the group score) and `top_demote` (as `top`, other accounts of
+the group are demoted). Node models (MLP, boosted trees, four GNNs) choose between account-level
+pooling and the dev-selected A5h chains, pooling by max or sum, and the four options (10
+configurations). Account-bound arms were re-run unchanged. Every arm stays within 24
+configurations; the search is greedy by stage (best of each stage is kept), ties by B = 16.
+We disclose that LEA had two design rounds and the baselines one design with two tuning rounds.
+
+**Round-2 dev-validation results** (60 streams, k = 4, B = 8, training seed 0; these are the
+streams used for selection, so they are optimistic; source `results/report_dev_val/`):
+
+| Arm | Recall at B = 8 | Arm | Recall at B = 8 |
+|---|---|---|---|
+| A0 random | 0.113 | A5h graph heuristic | 0.604 |
+| A0c session count | 0.008 | A5m MLP on node features | 0.492 |
+| A1 single-session judge | 0.537 | A5t boosted trees on node features | 0.613 |
+| **A2 per-account accumulator** | **0.887** | A5g GCN / SAGE / GAT / GIN | 0.700 / 0.596 / 0.487 / 0.592 |
+| A2g account boosted trees | 0.783 | **LEA (v3)** | **0.954** |
+| A4 tactic inventory | 0.775 | LEA, demotion switched | 0.967 |
+| LEA-acct | 0.879 | LEA-components (first design, re-tuned) | 0.917 |
+| A3 embedding clustering | 0.458 | LEA-noart | 0.879 |
+| A3c tag counter | 0.613 | LEA-art | 0.600 |
+
+The dev-selected account-bound comparator for H1 is therefore **A2** (local score: logistic
+regression; CUSUM with drift 0.5), and the strongest cross-account baseline on dev is the GCN.
+On these dev-validation streams the difference LEA − A2 is 0.067 (stream bootstrap 0.029 to 0.104):
+**below the 0.10 margin**. The accumulator leaves at most 0.113 of headroom at B = 8. We keep the
+threshold and the primary budget as fixed in v1; H1 may well come out "not supported /
+inconclusive", and that is what will be written. Other budgets (B = 4, 16, 32) stay secondary.
+The greedy search fixed `demote = true` in its first stage; the switched variant scores 0.967 on
+dev-validation and stays an ablation, because the rule of the search is applied mechanically.
+
+### B2. Answers to the two development checks requested on 2026-12-30
+
+**Are artifact tokens a hidden actor identifier?** (`results/audit/collisions_dev_val.csv`,
+`results/audit/cues_dev_val.json`.) Share of cross-account session pairs that share at least one
+artifact token / one rare token: same actor 28.4 % / 7.8 %; other actor, same campaign and same
+generation seed 45.3 % / 7.4 %; same campaign, other seed 18.2 % / 1.9 %; other campaign 0.1 %;
+benign 0 %. So artifact tokens mark the **campaign and its generation seed**, not the actor, and
+lookalikes of the same campaign share them as often as the actor's own accounts. They are still
+what the learned linker relies on: **LEA-noart selects a configuration that links nothing and
+equals LEA-acct (0.879)**, and artifact overlap alone (LEA-art) reaches 0.600. Consequence fixed
+now: we expect LEA's gain over the account-bound arm to shrink or vanish under identifier
+scrubbing (`k4_scrub`), and the README will report the scrubbed contrast next to the headline.
+
+**Four distinct family groups on dev-validation.** Not possible: validation has two malicious
+groups, each of one campaign. As written in A2, validation streams use two distinct variations
+from each campaign (four incidents, two campaigns). Test streams use four distinct groups.
+
+### B3. Other items decided before the freeze
+
+- **Oracle reference.** A row `Oracle_reference` (the first account of every incident ranked
+  first, using labels) is added to every table as the ceiling of the review schedule. It is not an
+  arm. On dev-validation it is 1.000 at B = 8 and 0.925 at B = 4.
+- **Node-model diagnostics** (`results/audit/node_auc_dev_val.json`, `results/report_dev_seen/`).
+  On dev-validation (unseen families) the node models' session AUC is 0.72–0.79 for the GNNs and
+  MLP and 0.90 for boosted trees, below their own input feature (per-request risk score, 0.94). On
+  60 fresh dev-train streams (seen families; scratch run, 30 streams for AUC) the GNNs reach
+  session AUC 0.94–0.97, and their account ranking (0.70–0.75 at B = 8) is above A2 (0.617) and
+  close to LEA (0.742). The GNN baselines therefore work on seen families and lose on unseen ones.
+  A scratch check of early stopping for the GCN (5 and 15 epochs instead of 50) gave 0.608 and
+  0.617 against 0.700 on dev-validation; it was not adopted and the pre-fixed configuration of A4
+  stays.
+- **Time and memory.** Measured here under load: pair features 0.15 s per stream, session graph
+  0.18 s, linker fit 6 s, MLP 76–109 s, node boosted trees 43–59 s, GCN/SAGE/GIN 160–220 s, GAT
+  about 600 s per model; guard model 0.5–0.75 s per request. The guard job was killed twice (once
+  hung, once by the kernel for memory) and resumed from its cache; the second time the batch size
+  went from 8 to 4 (padding is masked, the score definition is unchanged).
+- **Deferred, recorded before any test output is read** (order of A4):
+  1. Inspect pack judge on test streams: the task is shipped and smoke-tested on development
+     streams only; no test number will be reported for it.
+  2. CSTM-Bench check (section 9): not run.
+  3. Seen-family reference on test families (section 8): not run (it needs about 4,400 more guard
+     calls and a second training of every model). The development diagnostic above stands in for
+     it and is labelled as development data.
+  Density and slow conditions are kept.
+- **Wording.** "Linking" in every output means "same generation lineage in this benchmark". It is
+  an investigation lead, never evidence that two accounts belong to one person.
+
 ## Deviations
 
-None yet.
+Recorded in Amendment v3 (all before the freeze, on development data): redesign of LEA after
+round 1; added ranking options for baselines; oracle reference row; deferral of the Inspect pack
+judge on test streams, of the CSTM-Bench check and of the seen-family reference on test families.
+Anything that happens after the freeze is listed in RESULTS.md under "Deviations after the
+freeze".
