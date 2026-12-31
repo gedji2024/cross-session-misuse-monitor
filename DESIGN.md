@@ -627,7 +627,7 @@ from each campaign (four incidents, two campaigns). Test streams use four distin
 - **Wording.** "Linking" in every output means "same generation lineage in this benchmark". It is
   an investigation lead, never evidence that two accounts belong to one person.
 
-### B4. Addendum (2026-12-31 UTC, after the Amendment v3 commit `d1ce96d`, before the freeze)
+### B4. Addendum (2026-12-31 UTC, after the Amendment v3 commit `af14937`, before the freeze)
 
 Changes made after Amendment v3 was committed and before `results/freeze.json` exists. No monitor
 had been run on a test-family stream when they were made.

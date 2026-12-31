@@ -23,7 +23,7 @@ requests, sent in separate sessions, from rotating accounts?
 
 Please quote the whole sentence, not its first half. "LEA" is the linking monitor of this
 project. One hypothesis (H1) was fixed in [DESIGN.md](DESIGN.md) before any monitor was run on a
-test stream, and the test evaluation was run once (freeze `9f3e0d9`, 2026-12-31T04:12:11Z).
+test stream, and the test evaluation was run once (freeze `9f3e0d9`, 2026-12-31T04:12:11Z; see [docs/HISTORY.md](docs/HISTORY.md) for commit hashes).
 
 | Primary condition: k = 4 accounts, B = 8 reviews, unseen families, 400 incidents | Incident recall |
 |---|---|
