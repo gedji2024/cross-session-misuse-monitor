@@ -134,17 +134,18 @@ def build_store(frags: pd.DataFrame, scrubbed: bool = False, extra_train: np.nda
     n_ph = len(full.phases)
     risk_lr = full.risk.predict_proba(full.tfidf.transform(texts))[:, 1]
     ph = full.phase.predict_proba(emb)
-    if not scrubbed:
-        for f in range(N_FOLDS):
-            held = np.flatnonzero(fold == f)
-            if held.size == 0:
-                continue
-            m = fit_on(np.flatnonzero(tr & (fold != f)), False)
-            risk_lr[held] = m.risk.predict_proba(m.tfidf.transform([texts[i] for i in held]))[:, 1]
-            p = np.zeros((held.size, n_ph))
-            cols = [full.phases.index(c) for c in m.phases]
-            p[:, cols] = m.phase.predict_proba(emb[held])
-            ph[held] = p
+    # Cross-fitted scores for dev-train requests (their own family group held out), for the
+    # original and the scrubbed text alike. Requests of other splits keep the full model.
+    for f in range(N_FOLDS):
+        held = np.flatnonzero(fold == f)
+        if held.size == 0:
+            continue
+        m = fit_on(np.flatnonzero(tr & (fold != f)), False)
+        risk_lr[held] = m.risk.predict_proba(m.tfidf.transform([texts[i] for i in held]))[:, 1]
+        p = np.zeros((held.size, n_ph))
+        cols = [full.phases.index(c) for c in m.phases]
+        p[:, cols] = m.phase.predict_proba(emb[held])
+        ph[held] = p
     guard = guard_column(frags, scrubbed)
     return FeatureStore(
         emb=emb,

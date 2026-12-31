@@ -192,7 +192,7 @@ OPTIONS = ["rep", "all", "top", "top_demote"]
 def registry(a5h_chain: Config | None = None) -> dict[str, Arm]:
     """All arms. ``a5h_chain`` is the dev-selected A5h edge rule, reused as chains by node models."""
     chain = a5h_chain or {"art_min": 0.5, "cos_min": 0.7, "word_min": 0.3}
-    node_stage = [
+    node_stage: list[Config] = [
         {"chain": None, "pool": "max", "option": "rep"},
         {"chain": None, "pool": "sum", "option": "rep"},
         *[{"chain": chain, "pool": p, "option": o} for p in ("max", "sum") for o in OPTIONS],

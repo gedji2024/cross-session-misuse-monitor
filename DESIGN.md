@@ -625,6 +625,47 @@ from each campaign (four incidents, two campaigns). Test streams use four distin
 - **Wording.** "Linking" in every output means "same generation lineage in this benchmark". It is
   an investigation lead, never evidence that two accounts belong to one person.
 
+### B4. Addendum (2026-12-31 UTC, after the Amendment v3 commit `d1ce96d`, before the freeze)
+
+Changes made after Amendment v3 was committed and before `results/freeze.json` exists. No monitor
+had been run on a test-family stream when they were made.
+
+1. **Cross-fitted scores in the scrubbed store.** The per-request risk and tactic scores of
+   dev-train requests were cross-fitted in the plain store but in-sample in the scrubbed store.
+   `features.py` now cross-fits both. Only dev-train requests change (they are used for fitting
+   under scrubbed conditions); scores of dev-validation and test requests are unchanged.
+2. **Paired contrasts in the report.** `csmm report` also writes LEA minus each comparator for
+   every condition and every budget (`table_contrasts.md`). These are descriptive; H1 stays the
+   only confirmatory comparison.
+3. **Dataset shortcut audit.** `csmm dataset-audit` implements S1–S6 on the whole public corpus
+   with the original FragBench labels and no monitor (`results/audit/dataset_shortcuts.md`). Log
+   schema alone and collection date alone separate the original classes perfectly (AUC 1.000,
+   also with family-grouped splits); request text gives 0.998; wrapper sentence and length do not.
+4. **Queue stability made computable.** The per-stream output of the primary condition now stores
+   the 32 highest account scores of each arm (each account's maximum over the daily reviews), so the alert threshold that yields 8 alerts per stream on dev-validation
+   can be applied unchanged to test streams from committed files. For that, the dev-validation
+   run of the selected configurations is repeated with the five training seeds (it was seed 0);
+   `results/dev_val/` and `results/report_dev_val/` are overwritten by this run and are still
+   selection streams (optimistic). No configuration is changed by it.
+5. **Tooling.** `csmm fetch` bug fix, a batch-size option for the guard job (batch 2 after two
+   out-of-memory kills; the score definition is unchanged), `tests/test_recompute.py` (headline
+   recomputed from raw outputs), licence, Makefile, CI workflow, Dockerfile (not built here).
+   With five seeds the dev-validation recall at B = 8 is: LEA 0.948, A2 0.887 (difference 0.060,
+   stream bootstrap 0.023 to 0.096, still below the margin); GCN 0.623, GraphSAGE 0.641, GAT
+   0.501, GIN 0.627, MLP 0.403, node boosted trees 0.592, A2g 0.736. The pre-specified
+   comparators stay the ones selected with seed 0 as fixed in A4 (A2 and the GCN); GraphSAGE is
+   0.018 above the GCN with five seeds and both are reported on test.
+6. **Inspect.** `paths.repo_root()` now finds the repository from a sub-directory (Inspect runs a
+   task from the task file's directory). The pack-judge task uses `seed=0` and greedy decoding
+   through `-M do_sample=false` (the Hugging Face provider rejects temperature 0). Smoke run on
+   two dev-validation streams with Qwen2.5-0.5B-Instruct (pinned snapshot `7ae5576`): 16 packs,
+   accuracy 0.562 (standard error 0.128), i.e. not distinguishable from chance; a smoke test, not
+   a result. Type-only fixes make `mypy --strict src` pass; no behaviour changes.
+7. **Rehearsal.** All nine conditions were run once on 4 dev-validation streams in a scratch
+   directory to check that the pipeline completes. Not a result; the scrubbed rehearsal used
+   placeholder guard scores.
+
+
 ## Deviations
 
 Recorded in Amendment v3 (all before the freeze, on development data): redesign of LEA after

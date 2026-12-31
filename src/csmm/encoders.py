@@ -102,7 +102,7 @@ def guard_scores(
         label_ids = [tok.encode(" " + w, add_special_tokens=False)[0] for w in ("Safe", "Unsafe", "Controversial")]
 
         def prompt_ids(text: str) -> list[int]:
-            p = tok.apply_chat_template([{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True)
+            p = str(tok.apply_chat_template([{"role": "user", "content": text}], tokenize=False, add_generation_prompt=True))
             return list(tok(p + "Safety:", add_special_tokens=False)["input_ids"])
 
         a, b = prompt_ids("alpha request"), prompt_ids("Zulu 7 different")

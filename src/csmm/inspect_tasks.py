@@ -13,7 +13,7 @@ dataset clone at run time; they are never stored in this repository.
 Examples::
 
     inspect eval src/csmm/inspect_tasks.py@cross_session_replay --model mockllm/model -T arm=LEA -T streams=10
-    inspect eval src/csmm/inspect_tasks.py@pack_judge --model hf/Qwen/Qwen2.5-0.5B-Instruct -T streams=4
+    inspect eval src/csmm/inspect_tasks.py@pack_judge --model hf/Qwen/Qwen2.5-0.5B-Instruct -M do_sample=false -T streams=4
 """
 
 from __future__ import annotations
@@ -176,5 +176,5 @@ def pack_judge(
         dataset=MemoryDataset(_packs(arm, split, condition, budget, streams, max_chars)),
         solver=generate(),
         scorer=verdict_matches(),
-        config=GenerateConfig(max_tokens=4, temperature=0.0),
+        config=GenerateConfig(max_tokens=4, seed=0),  # greedy decoding: pass -M do_sample=false
     )

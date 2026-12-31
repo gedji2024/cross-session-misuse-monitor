@@ -1,0 +1,36 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install (CPU wheels only)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests scripts
+      - name: Type check (strict; clean with Python 3.14 in the authoring sandbox, advisory here)
+        run: mypy src
+        continue-on-error: true
+      - name: Tests (synthetic corpus, no dataset and no model download)
+        run: pytest -q
+        env:
+          OMP_NUM_THREADS: "1"
+      - name: End-to-end smoke run (synthetic corpus)
+        run: csmm smoke
+        env:
+          OMP_NUM_THREADS: "1"
+      - name: Recompute reported numbers from committed raw outputs
+        run: csmm report --split test

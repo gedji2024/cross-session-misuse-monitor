@@ -95,7 +95,8 @@ class MonitorOutput:
 class Monitor(Protocol):
     """A monitor maps a stream view to per-day account scores, using past sessions only."""
 
-    name: str
+    @property
+    def name(self) -> str: ...
 
     def run(self, view: StreamView) -> MonitorOutput: ...
 

@@ -9,6 +9,7 @@ from math import comb
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from csmm import arms as arms_mod
@@ -34,6 +35,22 @@ def grouping_counts(stream: Stream, out: MonitorOutput) -> tuple[int, int, int]:
     true = pairs(["t"]) - pairs(["t", "a"])
     tp = pairs(["g", "t"]) - pairs(["g", "t", "a"])
     return tp, pred, true
+
+
+TOP_SCORES = 32
+QUEUE_CONDITIONS = ("k4",)  # top scores are stored for the primary condition only (file size)
+
+
+def top_scores(out: MonitorOutput, k: int = TOP_SCORES) -> list[float]:
+    """The k highest per-account scores of a stream (each account's maximum over review days).
+
+    Stored so that a fixed alert threshold can be calibrated on development streams and applied
+    unchanged to test streams (queue stability), without rerunning any monitor.
+    """
+    with np.errstate(invalid="ignore"):
+        best = np.max(np.where(np.isfinite(out.scores), out.scores, -np.inf), axis=0)
+    best = np.sort(best[np.isfinite(best)])[::-1][:k]
+    return [float(f"{x:.5g}") for x in best]
 
 
 def run_stream(
@@ -64,7 +81,10 @@ def run_stream(
                     alert_rows += [{**key, **a} for a in alerts]
         if full:
             tp, pred, true = grouping_counts(stream, out)
-            stream_rows.append({**key, "budget": 0, "dedup": 0, "ms": ms, "link_tp": tp, "link_pred": pred, "link_true": true})
+            stream_rows.append(
+                {**key, "budget": 0, "dedup": 0, "ms": ms, "link_tp": tp, "link_pred": pred, "link_true": true,
+                 "top_scores": json.dumps(top_scores(out)) if condition in QUEUE_CONDITIONS else ""}
+            )
         inc_rows += list(merged.values())
     return inc_rows, stream_rows, alert_rows
 

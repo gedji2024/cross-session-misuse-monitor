@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Personal research project made with AI assistance. If you use it, please cite the repository and the datasets it builds on (FragBench, arXiv:2605.11029)."
+title: "cross-session-misuse-monitor: a shortcut-controlled replay evaluation of cross-account misuse monitors"
+authors:
+  - family-names: "Djimefo Kapen"
+    given-names: "Georges Parfait"
+date-released: 2026-12-31
+license: MIT
+repository-code: "https://github.com/gedji2024/cross-session-misuse-monitor"

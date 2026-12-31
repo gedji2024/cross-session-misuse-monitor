@@ -7,8 +7,16 @@ from pathlib import Path
 
 
 def repo_root() -> Path:
-    """Return the working root (env ``CSMM_ROOT`` or the current directory)."""
-    return Path(os.environ.get("CSMM_ROOT", Path.cwd()))
+    """Return the working root: env ``CSMM_ROOT``, else the nearest parent of the current
+    directory that holds ``configs/default.yaml`` (Inspect runs tasks from the task file's
+    directory), else the current directory."""
+    if "CSMM_ROOT" in os.environ:
+        return Path(os.environ["CSMM_ROOT"])
+    cwd = Path.cwd()
+    for p in (cwd, *cwd.parents):
+        if (p / "configs" / "default.yaml").exists():
+            return p
+    return cwd
 
 
 def data_dir() -> Path:

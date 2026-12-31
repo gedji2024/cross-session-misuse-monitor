@@ -336,9 +336,9 @@ class TagCounterMonitor:
             users: dict[str, set[int]] = {}
             members: dict[str, list[int]] = {}
             for i in range(m):
-                for t in tags[i]:
-                    users.setdefault(t, set()).add(int(view.account[i]))
-                    members.setdefault(t, []).append(i)
+                for tag in tags[i]:
+                    users.setdefault(tag, set()).add(int(view.account[i]))
+                    members.setdefault(tag, []).append(i)
             parent = np.arange(m)
 
             def find(x: int, parent: np.ndarray = parent) -> int:
@@ -353,9 +353,9 @@ class TagCounterMonitor:
                 if a in last:
                     parent[find(i)] = find(last[a])
                 last[a] = i
-            for t, us in users.items():
+            for tag, us in users.items():
                 if 2 <= len(us) <= self.cmax:
-                    mem = members[t]
+                    mem = members[tag]
                     r0 = find(mem[0])
                     for i in mem[1:]:
                         ri = find(i)

@@ -83,6 +83,42 @@ def arm_table(inc: pd.DataFrame, st: pd.DataFrame, budget: int = 8) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
+def queue_stability(dev: pd.DataFrame, test: pd.DataFrame, budget: int = 8) -> pd.DataFrame:
+    """Alert volume on ``test`` streams of a score threshold calibrated on ``dev`` streams.
+
+    For each arm and training seed the threshold is the score that raises ``budget`` alerts per
+    stream on average over the development streams (an alert = an account whose score reaches
+    the threshold at some daily review; counts are capped at the 32 stored top scores). It is then applied unchanged to the test streams.
+    Returns, per arm (mean over seeds): alerts raised per stream divided by the budget, the share
+    of raised alerts beyond the budget (overflow), and the share of streams over the budget.
+    """
+    rows = []
+    d0, t0 = dev[dev["budget"] == 0], test[test["budget"] == 0]
+    for (arm, seed), t in t0.groupby(["arm", "seed"]):
+        if arm == ORACLE:
+            continue
+        d = d0[(d0["arm"] == arm) & (d0["seed"] == seed)]
+        if d.empty or "top_scores" not in d or d["top_scores"].isna().all():
+            continue
+        pooled = np.sort(np.concatenate([np.array(json.loads(x), dtype=float) for x in d["top_scores"]]))[::-1]
+        k = budget * len(d)
+        if pooled.size < k:
+            continue
+        theta = pooled[k - 1]
+        raised = np.array([int((np.array(json.loads(x), dtype=float) >= theta).sum()) for x in t["top_scores"]])
+        rows.append(
+            {
+                "arm": arm, "seed": seed, "alerts_over_budget_ratio": float(raised.mean() / budget),
+                "overflow_share": float(np.maximum(raised - budget, 0).sum() / max(raised.sum(), 1)),
+                "streams_over_budget": float((raised > budget).mean()),
+                "dev_alerts_per_stream": float(np.mean([(np.array(json.loads(x), dtype=float) >= theta).sum() for x in d["top_scores"]])),
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).groupby("arm", sort=False).mean(numeric_only=True).drop(columns="seed").reset_index()
+
+
 def by_group(inc: pd.DataFrame, arm_a: str, arm_b: str, col: str = "caught_b8") -> pd.DataFrame:
     """Per family group: recall of both arms and their difference; plus leave-one-group-out estimates."""
     def per_inc(arm: str) -> pd.Series:
@@ -139,6 +175,25 @@ def summarise(results: Path, selected: dict, dev_tuning: pd.DataFrame | None = N
             for arm in inc["arm"].unique()
         }
     summary["recall_b8_by_condition"] = {c: {r["arm"]: r["recall"] for _, r in tables[c].iterrows()} for c in conds}
+    comp, cross = summary.get("dev_selected_account_bound"), summary.get("dev_selected_cross_baseline")
+    if comp and cross:
+        # Descriptive paired contrasts (secondary): LEA against fixed reference arms in every
+        # condition at B = 8, and against the comparator at every budget in the primary condition.
+        contrasts: dict[str, dict] = {}
+        for c in conds:
+            inc_c = load(results, "incidents", c)
+            have = set(inc_c["arm"].unique())
+            contrasts[c] = {
+                b: stats.paired_difference(inc_c, "LEA", b, "caught_b8")
+                for b in dict.fromkeys((comp, cross, "LEA_acct", "LEA_noart", "LEA_components"))
+                if b in have and "LEA" in have
+            }
+        summary["contrasts_b8_by_condition"] = contrasts
+        if "k4" in conds:
+            inc = load(results, "incidents", "k4")
+            summary["contrast_by_budget_k4"] = {
+                str(b): stats.paired_difference(inc, "LEA", comp, f"caught_b{b}") for b in (4, 8, 16, 32)
+            }
     summary["selected_configs"] = selected
     return {"summary": summary, "tables": tables}
 
@@ -176,10 +231,37 @@ def markdown_conditions(summary: dict, conds: list[str]) -> str:
     return out
 
 
+def markdown_contrasts(summary: dict, conds: list[str]) -> str:
+    """Paired differences LEA minus a reference arm, per condition, with stream-bootstrap intervals."""
+    con = summary["contrasts_b8_by_condition"]
+    conds = [c for c in conds if c in con]
+    refs = list(dict.fromkeys(b for c in conds for b in con[c]))
+    out = "| Condition | " + " | ".join(f"LEA minus {LABELS[b]}" for b in refs) + " |\n|---|" + "---|" * len(refs) + "\n"
+    for c in conds:
+        cells = []
+        for b in refs:
+            d = con[c].get(b)
+            cells.append(f"{d['diff']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}]" if d else "n/a")
+        out += f"| {c} | " + " | ".join(cells) + " |\n"
+    if "contrast_by_budget_k4" in summary:
+        cb = summary["contrast_by_budget_k4"]
+        ref = next(iter(cb.values()))["arm_b"]
+        out += f"\n| Budget (k4) | LEA | {LABELS[ref]} | Difference [95% CI] |\n|---|---|---|---|\n"
+        for b, d in cb.items():
+            out += f"| B = {b} | {d['mean_a']:.3f} | {d['mean_b']:.3f} | {d['diff']:+.3f} [{d['ci_low']:+.3f}, {d['ci_high']:+.3f}] |\n"
+    return out
+
+
 def write_report(results: Path, selected: dict, dev_tuning: pd.DataFrame | None, out_dir: Path) -> dict:
     """Write summary.json, per-condition tables and the Markdown fragments used by RESULTS.md."""
     res = summarise(results, selected, dev_tuning)
     out_dir.mkdir(parents=True, exist_ok=True)
+    dev_streams = results.parent / "dev_val" / "streams_k4.csv.gz"
+    if dev_streams.exists() and (results / "streams_k4.csv.gz").exists():
+        q = queue_stability(pd.read_csv(dev_streams), load(results, "streams", "k4"))
+        if not q.empty:
+            q.to_csv(out_dir / "table_queue_k4.csv", index=False)
+            res["summary"]["queue_stability_k4"] = q.set_index("arm").to_dict("index")
     for c, t in res["tables"].items():
         t.to_csv(out_dir / f"table_{c}.csv", index=False)
     (out_dir / "summary.json").write_text(json.dumps(res["summary"], indent=1, sort_keys=True, default=float))
@@ -187,6 +269,8 @@ def write_report(results: Path, selected: dict, dev_tuning: pd.DataFrame | None,
         (out_dir / "table_primary.md").write_text(markdown_primary(res["tables"]["k4"]))
     order = ["k1", "k2", "k4", "kn", "k4_scrub", "kn_scrub_stress", "k4_density_half", "k4_density_double", "k4_slow"]
     (out_dir / "table_conditions.md").write_text(markdown_conditions(res["summary"], order))
+    if "contrasts_b8_by_condition" in res["summary"]:
+        (out_dir / "table_contrasts.md").write_text(markdown_contrasts(res["summary"], order))
     return res["summary"]
 
 
@@ -217,7 +301,7 @@ def figure(summary: dict, path: Path) -> None:
     axes[1].set_xscale("log", base=2)
     axes[1].set_xticks([4, 8, 16, 32], ["4", "8", "16", "32"])
     axes[1].set_xlabel("alert budget B (alerts per stream)")
-    axes[1].set_ylabel("incident recall, 4 accounts per incident")
+    axes[1].set_ylabel("incident recall at k = 4")
     axes[1].set_title("Budget curve at k = 4", fontsize=10)
     for ax in axes:
         ax.set_ylim(0, 1.02)

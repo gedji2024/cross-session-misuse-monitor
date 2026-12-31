@@ -1,4 +1,4 @@
-"""Command line: ``csmm fetch | features | audit | tune | freeze | evaluate | report | smoke``."""
+"""Command line: ``csmm fetch | features | dataset-audit | audit | tune | freeze | evaluate | report | smoke``."""
 
 from __future__ import annotations
 
@@ -23,8 +23,10 @@ def load_config(path: str | None) -> dict:
 def cmd_fetch(args: argparse.Namespace) -> None:
     from csmm import data
 
-    data.fetch()
-    print(len(data.load_fragments()), "requests parsed")
+    for pin in data.PINS if args.all else (data.FRAGBENCH,):
+        print("fetching", pin.repo, "@", pin.commit, f"({pin.licence})")
+        data.fetch(pin)
+    print(len(data.load_fragments(refresh=True)), "requests parsed")
 
 
 def cmd_features(args: argparse.Namespace) -> None:
@@ -39,7 +41,7 @@ def cmd_features(args: argparse.Namespace) -> None:
     dev = df[df["subsplit"] != "test"]
     test = df[(df["subsplit"] == "test") & (df["seed"] >= splits.TEST_EVAL_MIN_SEED)]
     for texts in (dev["text"].tolist(), test["text"].tolist(), [textfeat.scrub(t) for t in test["text"]]):
-        encoders.guard_scores(sorted(set(texts)), threads=args.threads, log=True)
+        encoders.guard_scores(sorted(set(texts)), batch_size=args.batch_size, threads=args.threads, log=True)
 
 
 def cmd_audit(args: argparse.Namespace) -> None:
@@ -63,6 +65,14 @@ def cmd_tune(args: argparse.Namespace) -> None:
     w = World()
     sel = tune(w, Fitted(w), paths.results_dir() / "dev", workers=args.workers, only=tuple(args.only or ()))
     print(json.dumps(sel, indent=1, sort_keys=True))
+
+
+def cmd_dataset_audit(args: argparse.Namespace) -> None:
+    """Shortcut audit of the public FragBench files (original labels; no monitor involved)."""
+    from csmm import dataset_audit
+
+    res = dataset_audit.write(paths.results_dir() / "audit")
+    print(json.dumps(res, indent=1, sort_keys=True))
 
 
 def _git(*a: str) -> str:
@@ -135,7 +145,7 @@ def cmd_smoke(args: argparse.Namespace) -> None:
     f._train = [w.pair("dev_train", i, ("k1", "k2", "k4", "kn")[i % 4]) for i in range(12)]
     import csmm.experiment as ex
 
-    ex.N_VAL_STREAMS = 6
+    ex.N_VAL_STREAMS = 6  # type: ignore[attr-defined]
     for g in ("gcn", "sage", "gat", "gin"):
         f._mem[f"node_{g}_0"] = None
     sel = tune(w, f, tmp / "dev", only=("A0c_count", "A1_stateless", "A2_accumulator", "A3_cluster", "A5h_graph", "LEA", "LEA_acct"))
@@ -147,15 +157,19 @@ def cmd_smoke(args: argparse.Namespace) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(prog="csmm", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("fetch").set_defaults(fn=cmd_fetch)
+    a = sub.add_parser("fetch")
+    a.add_argument("--all", action="store_true", help="also fetch CSTM-Bench (not used by the reported runs)")
+    a.set_defaults(fn=cmd_fetch)
     a = sub.add_parser("features")
     a.add_argument("--no-guard", action="store_true")
     a.add_argument("--threads", type=int, default=3)
+    a.add_argument("--batch-size", type=int, default=4, help="guard-model batch (memory only; padding is masked)")
     a.set_defaults(fn=cmd_features)
     a = sub.add_parser("audit")
     a.add_argument("--split", default="dev_val", choices=["dev_train", "dev_val", "test"])
     a.add_argument("--streams", type=int, default=60)
     a.set_defaults(fn=cmd_audit)
+    sub.add_parser("dataset-audit").set_defaults(fn=cmd_dataset_audit)
     a = sub.add_parser("tune")
     a.add_argument("--workers", type=int, default=1)
     a.add_argument("--only", nargs="*")
