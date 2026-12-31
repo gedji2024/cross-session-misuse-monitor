@@ -422,7 +422,7 @@ judge on test streams, the CSTM-Bench check, the seen-family reference on test f
 - **Other source corpora**: CSTM-Bench was inspected but not run.
 - **Guard model**: one small open-weight model, zero-shot; a stronger judge might change the
   account-bound baselines.
-- **Software**: the Dockerfile was not built and the CI workflow never ran on GitHub; `mypy
+- **Software**: the Dockerfile was not built; the CI workflow passes on GitHub (Python 3.10 and 3.12, advisory `mypy` step still reporting errors); `mypy
   --strict src`, `ruff` and the unit tests pass locally (Python 3.14 only). `make reproduce`
   was never run end to end in one go: its stages were run separately.
 - **Determinism across machines**: same-seed reruns were checked on this machine only.

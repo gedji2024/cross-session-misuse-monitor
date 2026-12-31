@@ -164,8 +164,8 @@ make test smoke                     # unit tests and an end-to-end run on a synt
 
 Measured here: the nine test conditions took 53 min 38 s of wall time (`results/test/run_log.txt`) with 3 workers once features and
 fitted models were cached; guard scores cost 0.5 to 0.75 s per request; one GAT fit about 10
-minutes. The Dockerfile was written but not built in the authoring sandbox, and the CI workflow
-has never run on GitHub.
+minutes. The Dockerfile was written but not built in the authoring sandbox, while the CI workflow
+(Python 3.10 and 3.12) passes on GitHub; its `mypy` step is advisory and still reports errors there.
 
 ## Inspect (UK AISI `inspect_ai`)
 
