@@ -1,9 +1,11 @@
 # DESIGN.md — cross-session-misuse-monitor
 
 Status: **frozen before any test-family result is computed** (version 1, 2026-12-30; amended to
-version 2 on 2026-12-30 after an independent audit, still before any monitor was run on any
-stream). **Where the "Amendment v2" section at the end differs from sections 1–15, the amendment
-is authoritative.** Later changes go in the "Deviations" section, with date and reason.
+version 2 on 2026-12-30 after an independent audit, before any monitor was run on any stream;
+amended to version 3 on 2026-12-30, with addendum B4 on 2026-12-31 UTC, after development-only
+work and before the freeze recorded in `results/freeze.json`). **Where an amendment at the end
+differs from sections 1–15, the latest amendment is authoritative.** Changes after the freeze go
+in RESULTS.md under "Deviations after the freeze", with date and reason.
 Personal project by Georges Parfait Djimefo Kapen, built with AI assistance. Not commercial
 production. Defensive work on public benchmarks, replayed offline; no real system is contacted.
 
