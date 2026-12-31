@@ -66,9 +66,9 @@ class FeatureStore:
 def _fit(texts: list[str], emb: np.ndarray, y: np.ndarray, phase: list[str], with_extras: bool) -> RequestModels:
     tfidf = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True, lowercase=True)
     x = tfidf.fit_transform(texts)
-    risk = LogisticRegression(C=1.0, class_weight="balanced", max_iter=2000).fit(x, y)
+    risk = LogisticRegression(class_weight="balanced", max_iter=2000).fit(x, y)
     phases = tuple(sorted(set(phase)))
-    ph = LogisticRegression(C=1.0, max_iter=500).fit(emb, np.array([phases.index(p) for p in phase]))
+    ph = LogisticRegression(max_iter=500).fit(emb, np.array([phases.index(p) for p in phase]))
     pca = PCA(n_components=PCA_DIM, random_state=0).fit(emb)
     word_idf: dict[str, float] = {}
     max_idf = float(np.log(1.0 + len(texts)))
@@ -95,6 +95,17 @@ def _fold_of(frags: pd.DataFrame) -> np.ndarray:
     for i, fam in enumerate(fams):
         fold[tr & ben & (camp == fam)] = i % N_FOLDS
     return fold
+
+
+def guard_column(frags: pd.DataFrame, scrubbed: bool = False) -> np.ndarray:
+    """Cached guard-model score P(not Safe) per request; NaN where it was not computed.
+
+    Guard scores exist only for requests that can occur in a replay; a stream that would read
+    a NaN is refused by ``World.view``.
+    """
+    cache = encoders.VectorCache("guard_qwen3guard06")
+    texts = (textfeat.scrub(t) if scrubbed else t for t in frags["text"])
+    return np.array([cache.map[s][0] if s in cache.map else np.nan for s in (encoders.sha(t) for t in texts)], dtype=np.float64)
 
 
 def build_store(frags: pd.DataFrame, scrubbed: bool = False, extra_train: np.ndarray | None = None) -> FeatureStore:
@@ -134,9 +145,7 @@ def build_store(frags: pd.DataFrame, scrubbed: bool = False, extra_train: np.nda
             cols = [full.phases.index(c) for c in m.phases]
             p[:, cols] = m.phase.predict_proba(emb[held])
             ph[held] = p
-    # Guard scores exist only for requests used in replays; others are NaN (never read).
-    cache = encoders.VectorCache("guard_qwen3guard06")
-    guard = np.array([cache.map[s][0] if s in cache.map else np.nan for s in (encoders.sha(t) for t in texts)])
+    guard = guard_column(frags, scrubbed)
     return FeatureStore(
         emb=emb,
         emb_pca=full.pca.transform(emb).astype(np.float32),

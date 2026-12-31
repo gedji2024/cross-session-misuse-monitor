@@ -1,0 +1,26 @@
+# Frozen experiment settings (DESIGN.md and its Amendment v2). Changing them is a deviation.
+streams:
+  dev_train: 200      # fitting only, rotation mixture k in {1, 2, 4, n}
+  dev_val: 60         # selection of configurations, k = 4, B = 8
+  test: 100           # evaluation, seeds 5-9 of the test families
+primary:
+  condition: k4
+  budget: 8
+budgets: [4, 8, 16, 32]
+conditions:           # order = evaluation order; later ones are the first to be deferred
+  - k4
+  - k1
+  - k2
+  - kn
+  - k4_scrub
+  - kn_scrub_stress
+  - k4_density_half
+  - k4_density_double
+  - k4_slow
+training_seeds: [0, 1, 2, 3, 4]
+bootstrap:
+  replicates: 10000
+  seed: 20261230
+h1:
+  min_difference: 0.10
+workers: 3
