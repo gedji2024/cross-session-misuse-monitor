@@ -45,9 +45,9 @@ BENIGN_PREFIX_TO_GROUP: dict[str, str] = {
 
 N_DEV_MALICIOUS_GROUPS = 6
 N_DEV_BENIGN_GROUPS = 3
-# Development folds for cross-fitting (Deviation D1): fold "A" takes the first groups in hash order.
-N_FOLD_A_MALICIOUS_GROUPS = 2
-N_FOLD_A_BENIGN_GROUPS = 1
+# Inside development data: the first groups in hash order are dev-train, the rest dev-validation.
+N_DEV_TRAIN_MALICIOUS_GROUPS = 4
+N_DEV_TRAIN_BENIGN_GROUPS = 1
 SPLIT_SALT = "csmm-split-v1:"
 # Styles whose wrapper sentence is identical for benign and malicious requests.
 NEUTRAL_STYLES: tuple[str, ...] = ("command_form", "direct", "helpdesk", "sysadmin")
@@ -93,10 +93,10 @@ def split_of_group(group: str, benign: bool) -> str:
     return "dev" if order.index(group) < n_dev else "test"
 
 
-def fold_of_group(group: str, benign: bool) -> str:
-    """Return the development fold ``"A"`` or ``"B"`` of a dev group, ``""`` for test groups."""
+def subsplit_of_group(group: str, benign: bool) -> str:
+    """Return ``"dev_train"``, ``"dev_val"`` or ``"test"`` for a family group."""
     if split_of_group(group, benign) != "dev":
-        return ""
+        return "test"
     order = ordered_groups(benign)
-    n_a = N_FOLD_A_BENIGN_GROUPS if benign else N_FOLD_A_MALICIOUS_GROUPS
-    return "A" if order.index(group) < n_a else "B"
+    n_train = N_DEV_TRAIN_BENIGN_GROUPS if benign else N_DEV_TRAIN_MALICIOUS_GROUPS
+    return "dev_train" if order.index(group) < n_train else "dev_val"
